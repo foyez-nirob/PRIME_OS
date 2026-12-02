@@ -3,35 +3,33 @@
 from typing import List, Optional
 from core.scheduling.models import GanttBlock
 from ui.qt_compat import (
-    QWidget, Qt, QPainter, QColor, QPen, QBrush, QFont, QSizePolicy
+    QWidget, Qt, QPainter, QColor, QPen, QBrush, QSizePolicy
 )
-from ui.themes.theme_manager import ThemeManager
+from ui.themes.theme_manager import (
+    ThemeManager, CHART_PALETTE, get_ui_font, get_mono_font
+)
+
+
+def _contrast_text_color(bg: QColor) -> QColor:
+    """Return high-contrast ink color against a painted bar fill."""
+    luma = 0.299 * bg.red() + 0.587 * bg.green() + 0.114 * bg.blue()
+    return QColor("#181A1B") if luma > 160 else QColor("#FCFCFA")
 
 
 class GanttChartWidget(QWidget):
     """Vector-rendered interactive Gantt Chart displaying CPU timeline intervals."""
 
-    PALETTE = [
-        "#4F46E5",  # Indigo
-        "#0EA5E9",  # Sky
-        "#10B981",  # Emerald
-        "#F59E0B",  # Amber
-        "#8B5CF6",  # Violet
-        "#EC4899",  # Pink
-        "#F43F5E",  # Rose
-        "#14B8A6",  # Teal
-        "#6366F1",  # Accent
-        "#3B82F6",  # Blue
-    ]
+    PALETTE = CHART_PALETTE
 
     def __init__(self, parent: Optional[QWidget] = None) -> None:
         super().__init__(parent)
-        self.setMinimumHeight(110)
+        self.setMinimumHeight(112)
         self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
         self._gantt_blocks: List[GanttBlock] = []
         self._total_time: int = 0
         self._current_tick: Optional[int] = None
         self._theme_mgr = ThemeManager.get_instance()
+        self._theme_mgr.theme_changed.connect(lambda _mode: self.update())
 
     def set_data(
         self,
@@ -53,27 +51,24 @@ class GanttChartWidget(QWidget):
     def paintEvent(self, event: object) -> None:
         """Render the timeline, process intervals, boundary ticks, and playhead."""
         painter = QPainter(self)
-        painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+        if hasattr(QPainter, "RenderHint"):
+            painter.setRenderHint(QPainter.RenderHint.Antialiasing)
 
         w = self.width()
         h = self.height()
-        is_dark = self._theme_mgr.is_dark
+        t = self._theme_mgr.tokens
 
-        # Background card fill
-        bg_color = QColor("#1E293B" if is_dark else "#FFFFFF")
-        border_color = QColor("#334155" if is_dark else "#E2E8F0")
-        text_color = QColor("#F8FAFC" if is_dark else "#0F172A")
-        subtext_color = QColor("#94A3B8" if is_dark else "#64748B")
+        bg_color = QColor(t["surface_elevated"])
+        border_color = QColor(t["border"])
+        subtext_color = QColor(t["text_secondary"])
 
         painter.setPen(QPen(border_color, 1))
         painter.setBrush(QBrush(bg_color))
-        painter.drawRoundedRect(1, 1, w - 2, h - 2, 8, 8)
+        painter.drawRoundedRect(1, 1, w - 2, h - 2, 6, 6)
 
         if not self._gantt_blocks or self._total_time <= 0:
             painter.setPen(QPen(subtext_color))
-            font = QFont("Inter", 11)
-            font.setItalic(True)
-            painter.setFont(font)
+            painter.setFont(get_ui_font(11))
             painter.drawText(
                 0, 0, w, h,
                 Qt.AlignmentFlag.AlignCenter,
@@ -82,13 +77,12 @@ class GanttChartWidget(QWidget):
             painter.end()
             return
 
-        pad_x = 24
-        block_y = 16
+        pad_x = 22
+        block_y = 18
         block_h = 44
-        chart_width = w - (2 * pad_x)
+        chart_width = max(1, w - (2 * pad_x))
         scale = chart_width / float(self._total_time)
 
-        # Draw Gantt Interval Blocks
         time_points = set()
 
         for block in self._gantt_blocks:
@@ -99,50 +93,45 @@ class GanttChartWidget(QWidget):
             time_points.add((block.end_time, pad_x + int(block.end_time * scale)))
 
             if block.is_idle:
-                fill_color = QColor("#334155" if is_dark else "#E2E8F0")
-                block_pen = QPen(QColor("#475569" if is_dark else "#CBD5E1"), 1)
-                label_color = QColor("#94A3B8" if is_dark else "#64748B")
+                fill_color = QColor(t["surface_subtle"])
+                block_pen = QPen(QColor(t["border_strong"]), 1)
+                label_color = QColor(t["text_secondary"])
             else:
                 idx = (block.pid - 1) % len(self.PALETTE) if block.pid else 0
                 fill_color = QColor(self.PALETTE[idx])
-                block_pen = QPen(fill_color.darker(110), 1)
-                label_color = QColor("#FFFFFF")
+                block_pen = QPen(fill_color.darker(115), 1)
+                label_color = _contrast_text_color(fill_color)
 
             painter.setPen(block_pen)
             painter.setBrush(QBrush(fill_color))
-            painter.drawRoundedRect(bx, block_y, bw, block_h, 4, 4)
+            painter.drawRoundedRect(bx, block_y, bw, block_h, 3, 3)
 
-            # Block Text
             if bw >= 24:
                 painter.setPen(QPen(label_color))
-                font = QFont("Inter", 10 if bw >= 40 else 9)
-                font.setBold(True)
-                painter.setFont(font)
+                painter.setFont(get_mono_font(10 if bw >= 44 else 9, bold=True))
 
                 label = "IDLE" if block.is_idle else f"P{block.pid}"
-                if bw >= 70 and not block.is_idle:
+                if bw >= 86 and not block.is_idle:
                     label = f"{block.process_name} (P{block.pid})"
 
                 painter.drawText(
-                    bx, block_y, bw, block_h,
+                    bx + 2, block_y, bw - 4, block_h,
                     Qt.AlignmentFlag.AlignCenter,
                     label
                 )
 
         # Draw Time Tick Marks and Labels below chart
         painter.setPen(QPen(subtext_color))
-        tick_font = QFont("Inter", 9)
-        painter.setFont(tick_font)
+        painter.setFont(get_mono_font(9))
 
         sorted_points = sorted(list(time_points), key=lambda x: x[0])
         last_drawn_x = -100
 
         for t_val, px in sorted_points:
-            # Prevent overlapping time labels
-            if px - last_drawn_x >= 20:
+            if px - last_drawn_x >= 22:
                 painter.drawLine(px, block_y + block_h, px, block_y + block_h + 4)
                 painter.drawText(
-                    px - 15, block_y + block_h + 6, 30, 16,
+                    px - 16, block_y + block_h + 6, 32, 16,
                     Qt.AlignmentFlag.AlignCenter,
                     str(t_val)
                 )
@@ -150,13 +139,12 @@ class GanttChartWidget(QWidget):
 
         # Draw Current Playhead Indicator if active
         if self._current_tick is not None:
+            playhead_color = QColor(t["error"])
             playhead_x = pad_x + int(min(self._current_tick, self._total_time) * scale)
-            playhead_pen = QPen(QColor("#EF4444"), 2)
-            painter.setPen(playhead_pen)
+            painter.setPen(QPen(playhead_color, 2))
             painter.drawLine(playhead_x, block_y - 4, playhead_x, block_y + block_h + 6)
 
-            # Small marker triangle/circle at top
-            painter.setBrush(QBrush(QColor("#EF4444")))
+            painter.setBrush(QBrush(playhead_color))
             painter.drawEllipse(playhead_x - 3, block_y - 7, 6, 6)
 
         painter.end()

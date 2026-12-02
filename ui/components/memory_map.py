@@ -3,9 +3,17 @@
 from typing import List, Optional
 from core.memory.memory_block import MemoryBlock
 from ui.qt_compat import (
-    QWidget, Qt, QPainter, QColor, QPen, QBrush, QFont, QSizePolicy, Signal
+    QWidget, Qt, QPainter, QColor, QPen, QBrush, QSizePolicy, Signal
 )
-from ui.themes.theme_manager import ThemeManager
+from ui.themes.theme_manager import (
+    ThemeManager, CHART_PALETTE, get_ui_font, get_mono_font
+)
+
+
+def _contrast_text_color(bg: QColor) -> QColor:
+    """Return high-contrast ink color against a painted partition fill."""
+    luma = 0.299 * bg.red() + 0.587 * bg.green() + 0.114 * bg.blue()
+    return QColor("#181A1B") if luma > 160 else QColor("#FCFCFA")
 
 
 class MemoryMapWidget(QWidget):
@@ -13,27 +21,17 @@ class MemoryMapWidget(QWidget):
 
     block_selected = Signal(str)  # Emits allocation_id on click
 
-    PALETTE = [
-        "#4F46E5",  # Indigo
-        "#0EA5E9",  # Sky
-        "#10B981",  # Emerald
-        "#F59E0B",  # Amber
-        "#8B5CF6",  # Violet
-        "#EC4899",  # Pink
-        "#F43F5E",  # Rose
-        "#14B8A6",  # Teal
-        "#3B82F6",  # Blue
-        "#EAB308",  # Yellow
-    ]
+    PALETTE = CHART_PALETTE
 
     def __init__(self, parent: Optional[QWidget] = None) -> None:
         super().__init__(parent)
-        self.setMinimumHeight(120)
+        self.setMinimumHeight(118)
         self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
         self._blocks: List[MemoryBlock] = []
         self._total_size: int = 1000
         self._selected_id: Optional[str] = None
         self._theme_mgr = ThemeManager.get_instance()
+        self._theme_mgr.theme_changed.connect(lambda _mode: self.update())
 
     def set_data(
         self,
@@ -62,7 +60,7 @@ class MemoryMapWidget(QWidget):
 
         w = self.width()
         pad_x = 20
-        bar_y = 24
+        bar_y = 20
         bar_h = 56
         bar_w = w - (2 * pad_x)
 
@@ -73,9 +71,12 @@ class MemoryMapWidget(QWidget):
             return
 
         scale = bar_w / float(self._total_size)
-        for block in self._blocks:
+        for idx, block in enumerate(self._blocks):
             bx = pad_x + int(block.start_address * scale)
-            bw = max(6, int(block.size * scale))
+            if idx == len(self._blocks) - 1:
+                bw = (pad_x + bar_w) - bx
+            else:
+                bw = max(6, int(block.size * scale))
             if bx <= click_x <= bx + bw:
                 if block.is_allocated and block.allocation_id:
                     self._selected_id = block.allocation_id
@@ -89,27 +90,26 @@ class MemoryMapWidget(QWidget):
     def paintEvent(self, event: object) -> None:
         """Render contiguous memory blocks, address ticks, and labels."""
         painter = QPainter(self)
-        painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+        if hasattr(QPainter, "RenderHint"):
+            painter.setRenderHint(QPainter.RenderHint.Antialiasing)
 
         w = self.width()
         h = self.height()
+        t = self._theme_mgr.tokens
         is_dark = self._theme_mgr.is_dark
 
-        # Card container background
-        bg_card = QColor("#1E293B" if is_dark else "#FFFFFF")
-        border_card = QColor("#334155" if is_dark else "#E2E8F0")
-        text_primary = QColor("#F8FAFC" if is_dark else "#0F172A")
-        text_secondary = QColor("#94A3B8" if is_dark else "#64748B")
+        bg_card = QColor(t["surface_elevated"])
+        border_card = QColor(t["border"])
+        text_primary = QColor(t["text_primary"])
+        text_secondary = QColor(t["text_secondary"])
 
         painter.setPen(QPen(border_card, 1))
         painter.setBrush(QBrush(bg_card))
-        painter.drawRoundedRect(1, 1, w - 2, h - 2, 8, 8)
+        painter.drawRoundedRect(1, 1, w - 2, h - 2, 6, 6)
 
         if not self._blocks or self._total_size <= 0:
             painter.setPen(QPen(text_secondary))
-            font = QFont("Inter", 11)
-            font.setItalic(True)
-            painter.setFont(font)
+            painter.setFont(get_ui_font(11))
             painter.drawText(
                 0, 0, w, h,
                 Qt.AlignmentFlag.AlignCenter,
@@ -121,21 +121,17 @@ class MemoryMapWidget(QWidget):
         pad_x = 20
         bar_y = 20
         bar_h = 56
-        bar_w = w - (2 * pad_x)
+        bar_w = max(1, w - (2 * pad_x))
         scale = bar_w / float(self._total_size)
 
-        # Draw each block
-        font_block = QFont("Inter", 9)
-        font_block.setBold(True)
-        font_sub = QFont("Inter", 8)
-        font_addr = QFont("Inter", 8)
+        font_block = get_ui_font(10, semibold=True)
+        font_sub = get_mono_font(9)
+        font_addr = get_mono_font(9)
 
-        # Track address boundary ticks
         address_ticks = set()
 
         for idx, block in enumerate(self._blocks):
             bx = pad_x + int(block.start_address * scale)
-            # Ensure last block reaches exact right border
             if idx == len(self._blocks) - 1:
                 bw = (pad_x + bar_w) - bx
             else:
@@ -147,68 +143,81 @@ class MemoryMapWidget(QWidget):
             is_selected = block.is_allocated and (block.allocation_id == self._selected_id)
 
             if block.is_allocated:
-                # Color based on allocation ID or index
                 alloc_key = block.allocation_id or str(idx)
                 color_idx = abs(hash(alloc_key)) % len(self.PALETTE)
                 base_color = QColor(self.PALETTE[color_idx])
 
                 if is_selected:
-                    fill_color = base_color
-                    border_pen = QPen(QColor("#FFFFFF" if is_dark else "#0F172A"), 2)
+                    border_pen = QPen(text_primary, 2)
                 else:
-                    fill_color = base_color
-                    border_pen = QPen(QColor(base_color.darker(120) if is_dark else base_color.lighter(110)), 1)
+                    border_pen = QPen(
+                        base_color.darker(125) if is_dark else base_color.darker(110),
+                        1,
+                    )
 
                 painter.setPen(border_pen)
-                painter.setBrush(QBrush(fill_color))
-                painter.drawRoundedRect(bx, bar_y, bw, bar_h, 4, 4)
+                painter.setBrush(QBrush(base_color))
+                painter.drawRoundedRect(bx, bar_y, bw, bar_h, 3, 3)
 
-                # Inner text
-                painter.setPen(QPen(QColor("#FFFFFF")))
-                if bw >= 50:
+                painter.setPen(QPen(_contrast_text_color(base_color)))
+                if bw >= 56:
                     painter.setFont(font_block)
                     display_name = block.name or block.allocation_id or f"Alloc {idx}"
-                    painter.drawText(bx + 4, bar_y + 4, bw - 8, 20, Qt.AlignmentFlag.AlignCenter, display_name)
+                    painter.drawText(
+                        bx + 4, bar_y + 6, bw - 8, 20,
+                        Qt.AlignmentFlag.AlignCenter, display_name
+                    )
                     painter.setFont(font_sub)
-                    painter.drawText(bx + 4, bar_y + 26, bw - 8, 16, Qt.AlignmentFlag.AlignCenter, f"{block.size} u")
+                    painter.drawText(
+                        bx + 4, bar_y + 28, bw - 8, 18,
+                        Qt.AlignmentFlag.AlignCenter, f"{block.size} u"
+                    )
                 elif bw >= 24:
-                    painter.setFont(font_block)
-                    painter.drawText(bx + 2, bar_y + 16, bw - 4, 20, Qt.AlignmentFlag.AlignCenter, str(block.allocation_id or ""))
+                    painter.setFont(get_mono_font(9, bold=True))
+                    painter.drawText(
+                        bx + 2, bar_y + 18, bw - 4, 20,
+                        Qt.AlignmentFlag.AlignCenter, str(block.allocation_id or "")
+                    )
             else:
-                # Free block
-                free_bg = QColor("#334155" if is_dark else "#F1F5F9")
-                free_border = QColor("#475569" if is_dark else "#CBD5E1")
-                painter.setPen(QPen(free_border, 1, Qt.PenStyle.DashLine if hasattr(Qt, "PenStyle") else Qt.DashLine if hasattr(Qt, "DashLine") else 1))
+                free_bg = QColor(t["surface_subtle"])
+                free_border = QColor(t["border_strong"])
+                pen_style = Qt.PenStyle.DashLine if hasattr(Qt, "PenStyle") else 2
+                painter.setPen(QPen(free_border, 1, pen_style))
                 painter.setBrush(QBrush(free_bg))
-                painter.drawRoundedRect(bx, bar_y, bw, bar_h, 4, 4)
+                painter.drawRoundedRect(bx, bar_y, bw, bar_h, 3, 3)
 
-                # Free text
                 painter.setPen(QPen(text_secondary))
-                if bw >= 50:
+                if bw >= 54:
                     painter.setFont(font_block)
-                    painter.drawText(bx + 4, bar_y + 4, bw - 8, 20, Qt.AlignmentFlag.AlignCenter, "FREE")
+                    painter.drawText(
+                        bx + 4, bar_y + 6, bw - 8, 20,
+                        Qt.AlignmentFlag.AlignCenter, "FREE"
+                    )
                     painter.setFont(font_sub)
-                    painter.drawText(bx + 4, bar_y + 26, bw - 8, 16, Qt.AlignmentFlag.AlignCenter, f"{block.size} u")
+                    painter.drawText(
+                        bx + 4, bar_y + 28, bw - 8, 18,
+                        Qt.AlignmentFlag.AlignCenter, f"{block.size} u"
+                    )
                 elif bw >= 28:
                     painter.setFont(font_sub)
-                    painter.drawText(bx + 2, bar_y + 16, bw - 4, 20, Qt.AlignmentFlag.AlignCenter, f"{block.size}")
+                    painter.drawText(
+                        bx + 2, bar_y + 18, bw - 4, 20,
+                        Qt.AlignmentFlag.AlignCenter, f"{block.size}"
+                    )
 
         # Draw Address Ruler Ticks below the memory bar
         painter.setFont(font_addr)
         painter.setPen(QPen(text_secondary))
 
-        sorted_ticks = sorted(list(address_ticks), key=lambda t: t[0])
+        sorted_ticks = sorted(list(address_ticks), key=lambda item: item[0])
         last_x_drawn = -100
 
         for addr, tick_x in sorted_ticks:
-            # Prevent overlapping address labels
-            if tick_x - last_x_drawn < 32 and addr != sorted_ticks[-1][0]:
+            if tick_x - last_x_drawn < 34 and addr != sorted_ticks[-1][0]:
                 continue
             last_x_drawn = tick_x
 
-            # Small tick line
             painter.drawLine(tick_x, bar_y + bar_h, tick_x, bar_y + bar_h + 4)
-            # Label
             painter.drawText(
                 tick_x - 24, bar_y + bar_h + 6, 48, 16,
                 Qt.AlignmentFlag.AlignHCenter | Qt.AlignmentFlag.AlignTop,
