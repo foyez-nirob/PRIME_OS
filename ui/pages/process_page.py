@@ -5,10 +5,14 @@ from core.process.process_state import ProcessState, InvalidStateTransitionError
 from core.process.process import Process
 from core.process.process_manager import ProcessManager
 from ui.components.stat_card import StatCard
+from ui.components.telemetry_strip import TelemetryStrip
+from ui.components.icons import render_icon
+from ui.themes.theme_manager import ThemeManager
 from ui.qt_compat import (
-    Qt, QWidget, QVBoxLayout, QHBoxLayout, QLabel, QPushButton, QFrame,
-    QTableWidget, QTableWidgetItem, QHeaderView, QDialog, QLineEdit,
-    QSpinBox, QFormLayout, QMessageBox, QAbstractItemView, QScrollArea, QSizePolicy
+    Qt, QWidget, QVBoxLayout, QHBoxLayout, QGridLayout, QLabel, QPushButton,
+    QFrame, QTableWidget, QTableWidgetItem, QHeaderView, QDialog, QLineEdit,
+    QSpinBox, QFormLayout, QMessageBox, QAbstractItemView, QScrollArea,
+    QSplitter, QSizePolicy, QSize
 )
 
 
@@ -16,15 +20,15 @@ class StateBadge(QLabel):
     """Visual state indicator badge with theme-aware styling."""
 
     BADGE_CONFIG = {
-        ProcessState.NEW: ("badge_new", "● New"),
-        ProcessState.READY: ("badge_ready", "● Ready"),
-        ProcessState.RUNNING: ("badge_running", "● Running"),
-        ProcessState.TERMINATED: ("badge_terminated", "● Terminated"),
+        ProcessState.NEW: ("badge_new", "NEW"),
+        ProcessState.READY: ("badge_ready", "READY"),
+        ProcessState.RUNNING: ("badge_running", "RUNNING"),
+        ProcessState.TERMINATED: ("badge_terminated", "TERMINATED"),
     }
 
     def __init__(self, state: ProcessState, parent: Optional[QWidget] = None) -> None:
         super().__init__(parent)
-        obj_name, text = self.BADGE_CONFIG.get(state, ("status_badge", state.value))
+        obj_name, text = self.BADGE_CONFIG.get(state, ("badge_ready", state.value))
         self.setObjectName(obj_name)
         self.setText(text)
         self.setAlignment(Qt.AlignmentFlag.AlignCenter)
@@ -42,24 +46,22 @@ class CreateProcessDialog(QDialog):
     def _setup_ui(self) -> None:
         layout = QVBoxLayout(self)
         layout.setContentsMargins(24, 24, 24, 24)
-        layout.setSpacing(16)
+        layout.setSpacing(14)
 
-        # Dialog Title & Subtitle
         title_label = QLabel("Create Simulated Process")
-        title_label.setStyleSheet("font-size: 16px; font-weight: 700;")
+        title_label.setProperty("class", "section_title")
         layout.addWidget(title_label)
 
         sub_label = QLabel(
-            "Enter process parameters. Newly created processes will enter the "
-            "<b>New</b> state and receive a unique PID."
+            "Enter process parameters. Newly created processes enter the "
+            "New state and receive a unique sequential PID."
         )
         sub_label.setWordWrap(True)
-        sub_label.setStyleSheet("font-size: 12px; color: #475569; margin-bottom: 4px;")
+        sub_label.setProperty("class", "muted_text")
         layout.addWidget(sub_label)
 
-        # Form layout
         form = QFormLayout()
-        form.setSpacing(12)
+        form.setSpacing(10)
 
         self.name_input = QLineEdit()
         self.name_input.setPlaceholderText("e.g. Browser, FileDownloader, TextEditor")
@@ -82,14 +84,13 @@ class CreateProcessDialog(QDialog):
 
         layout.addLayout(form)
 
-        # Error / Validation message
         self.error_label = QLabel("")
-        self.error_label.setStyleSheet("color: #EF4444; font-size: 12px; font-weight: 600;")
+        self.error_label.setProperty("class", "status_banner")
+        self.error_label.setProperty("status", "error")
         self.error_label.setWordWrap(True)
         self.error_label.setVisible(False)
         layout.addWidget(self.error_label)
 
-        # Buttons
         btn_layout = QHBoxLayout()
         btn_layout.setSpacing(10)
         btn_layout.addStretch()
@@ -127,7 +128,7 @@ class CreateProcessDialog(QDialog):
 
 
 class ProcessPage(QWidget):
-    """Process Management module view for PRIME OS."""
+    """Process Management module view for PRIME OS (Master-Detail Split Workbench)."""
 
     def __init__(
         self,
@@ -137,106 +138,104 @@ class ProcessPage(QWidget):
         super().__init__(parent)
         self.manager = process_manager if process_manager is not None else ProcessManager()
         self._selected_pid: Optional[int] = None
+        self._theme_mgr = ThemeManager.get_instance()
         self._setup_ui()
+        self._theme_mgr.theme_changed.connect(self._sync_theme_icons)
         self.refresh()
 
     def _setup_ui(self) -> None:
         outer_layout = QVBoxLayout(self)
         outer_layout.setContentsMargins(0, 0, 0, 0)
 
-        # Scroll area for clean desktop responsiveness
         scroll_area = QScrollArea()
         scroll_area.setWidgetResizable(True)
         scroll_area.setFrameShape(QFrame.Shape.NoFrame)
 
         container = QWidget()
         layout = QVBoxLayout(container)
-        layout.setContentsMargins(24, 24, 24, 24)
-        layout.setSpacing(20)
+        layout.setContentsMargins(20, 18, 20, 20)
+        layout.setSpacing(14)
 
-        # 1. Header Section
-        header_card = QFrame()
-        header_card.setProperty("class", "content_card")
-        header_layout = QHBoxLayout(header_card)
-        header_layout.setContentsMargins(20, 16, 20, 16)
-        header_layout.setSpacing(16)
+        # 1. Top Command Toolbar
+        toolbar_card = QFrame()
+        toolbar_card.setProperty("class", "content_card")
+        toolbar_layout = QHBoxLayout(toolbar_card)
+        toolbar_layout.setContentsMargins(16, 12, 16, 12)
+        toolbar_layout.setSpacing(12)
 
         title_box = QVBoxLayout()
-        title_box.setSpacing(4)
-        title_label = QLabel("⚙  Process Management")
-        title_label.setObjectName("page_heading")
-
+        title_box.setSpacing(2)
+        title_label = QLabel("Process Lifecycle & Control Blocks")
+        title_label.setProperty("class", "section_title")
         desc_label = QLabel(
-            "Manage simulated processes, observe Process Control Block (PCB) states, "
-            "and manually trigger canonical OS state transitions."
+            "Spawn simulated processes, inspect live PCB registers, and trigger OS state transitions."
         )
-        desc_label.setObjectName("page_subheading")
+        desc_label.setProperty("class", "muted_text")
         desc_label.setWordWrap(True)
-
         title_box.addWidget(title_label)
         title_box.addWidget(desc_label)
-        header_layout.addLayout(title_box)
+        toolbar_layout.addLayout(title_box, stretch=1)
 
-        header_layout.addStretch()
+        self.create_btn = QPushButton("+ Create Process")
+        self.create_btn.setProperty("class", "btn_primary")
+        self.create_btn.setIconSize(QSize(15, 15))
+        self.create_btn.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.create_btn.clicked.connect(self._open_create_dialog)
+        toolbar_layout.addWidget(self.create_btn)
 
-        create_btn = QPushButton("+ Create Process")
-        create_btn.setProperty("class", "btn_primary")
-        create_btn.setCursor(Qt.CursorShape.PointingHandCursor)
-        create_btn.clicked.connect(self._open_create_dialog)
-        header_layout.addWidget(create_btn)
+        layout.addWidget(toolbar_card)
 
-        layout.addWidget(header_card)
+        # 2. 5-Cell Hairline Telemetry Strip
+        self.card_total = StatCard(title="Total", value="0", subtitle="Simulated")
+        self.card_new = StatCard(title="New", value="0", subtitle="Spawned")
+        self.card_ready = StatCard(title="Ready", value="0", subtitle="Queued")
+        self.card_running = StatCard(title="Running", value="0", subtitle="Dispatched")
+        self.card_terminated = StatCard(title="Terminated", value="0", subtitle="Retired")
 
-        # 2. Process Summary Cards Row (5 Stat Cards)
-        summary_row = QHBoxLayout()
-        summary_row.setSpacing(12)
+        strip = TelemetryStrip([
+            self.card_total,
+            self.card_new,
+            self.card_ready,
+            self.card_running,
+            self.card_terminated,
+        ])
+        layout.addWidget(strip)
 
-        self.card_total = StatCard(title="Total Processes", value="0", subtitle="In simulation", tag="TOTAL")
-        self.card_new = StatCard(title="New", value="0", subtitle="Spawned", tag="NEW")
-        self.card_ready = StatCard(title="Ready", value="0", subtitle="In queue", tag="READY")
-        self.card_running = StatCard(title="Running", value="0", subtitle="On CPU", tag="RUNNING")
-        self.card_terminated = StatCard(title="Terminated", value="0", subtitle="Finished", tag="TERMINATED")
+        # 3. Master-Detail Split Workbench (Process Table | Persistent PCB Inspector)
+        splitter = QSplitter(Qt.Orientation.Horizontal)
+        splitter.setChildrenCollapsible(False)
 
-        summary_row.addWidget(self.card_total)
-        summary_row.addWidget(self.card_new)
-        summary_row.addWidget(self.card_ready)
-        summary_row.addWidget(self.card_running)
-        summary_row.addWidget(self.card_terminated)
-        layout.addLayout(summary_row)
-
-        # 3. Process Table Section
+        # Left: Process Table Card
         table_card = QFrame()
         table_card.setProperty("class", "content_card")
+        table_card.setMinimumWidth(420)
         table_layout = QVBoxLayout(table_card)
-        table_layout.setContentsMargins(18, 18, 18, 18)
-        table_layout.setSpacing(12)
+        table_layout.setContentsMargins(16, 14, 16, 16)
+        table_layout.setSpacing(10)
 
         table_top_row = QHBoxLayout()
         table_title = QLabel("Simulated Process Table")
-        table_title.setStyleSheet("font-size: 14px; font-weight: 700;")
+        table_title.setProperty("class", "section_title")
         table_top_row.addWidget(table_title)
         table_top_row.addStretch()
 
         self.table_count_label = QLabel("0 processes")
-        self.table_count_label.setStyleSheet("font-size: 12px; color: #475569;")
+        self.table_count_label.setProperty("class", "mono_label")
         table_top_row.addWidget(self.table_count_label)
         table_layout.addLayout(table_top_row)
 
-        # Empty State Message
         self.empty_label = QLabel(
-            "No simulated processes created yet. Click '+ Create Process' above to spawn a new process into the New state."
+            "No simulated processes created yet. Click '+ Create Process' above to spawn one."
         )
-        self.empty_label.setStyleSheet(
-            "font-size: 13px; color: #64748B; padding: 32px; font-style: italic; background-color: #F8FAFC; border: 1px dashed #CBD5E1; border-radius: 8px;"
-        )
+        self.empty_label.setProperty("class", "empty_state")
         self.empty_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self.empty_label.setWordWrap(True)
         table_layout.addWidget(self.empty_label)
 
-        # Table Widget
         self.table = QTableWidget()
         self.table.setColumnCount(6)
         self.table.setHorizontalHeaderLabels([
-            "PID", "Process Name", "State", "Arrival Time", "Priority", "Actions"
+            "PID", "Process Name", "State", "Arrival", "Pri", "Actions"
         ])
         self.table.horizontalHeader().setSectionResizeMode(0, QHeaderView.ResizeMode.ResizeToContents)
         self.table.horizontalHeader().setSectionResizeMode(1, QHeaderView.ResizeMode.Stretch)
@@ -245,43 +244,52 @@ class ProcessPage(QWidget):
         self.table.horizontalHeader().setSectionResizeMode(4, QHeaderView.ResizeMode.ResizeToContents)
         self.table.horizontalHeader().setSectionResizeMode(5, QHeaderView.ResizeMode.ResizeToContents)
         self.table.verticalHeader().setVisible(False)
+        self.table.verticalHeader().setDefaultSectionSize(38)
         self.table.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectRows)
         self.table.setSelectionMode(QAbstractItemView.SelectionMode.SingleSelection)
         self.table.setAlternatingRowColors(True)
         self.table.itemSelectionChanged.connect(self._on_table_selection_changed)
-        self.table.setMinimumHeight(220)
-        table_layout.addWidget(self.table)
+        self.table.setMinimumHeight(280)
+        table_layout.addWidget(self.table, stretch=1)
 
-        layout.addWidget(table_card)
+        splitter.addWidget(table_card)
 
-        # 4. Process Control Block (PCB) Details Inspector Card
+        # Right: Persistent PCB Inspector Drawer
         self.pcb_card = QFrame()
         self.pcb_card.setProperty("class", "content_card")
+        self.pcb_card.setMinimumWidth(260)
         self.pcb_layout = QVBoxLayout(self.pcb_card)
-        self.pcb_layout.setContentsMargins(18, 18, 18, 18)
+        self.pcb_layout.setContentsMargins(16, 14, 16, 16)
         self.pcb_layout.setSpacing(12)
 
         pcb_header_row = QHBoxLayout()
         self.pcb_title = QLabel("Process Control Block (PCB) Inspector")
-        self.pcb_title.setStyleSheet("font-size: 14px; font-weight: 700;")
-        pcb_header_row.addWidget(self.pcb_title)
-        pcb_header_row.addStretch()
+        self.pcb_title.setProperty("class", "section_title")
+        self.pcb_title.setWordWrap(True)
+        pcb_header_row.addWidget(self.pcb_title, stretch=1)
 
         self.pcb_badge_container = QHBoxLayout()
         pcb_header_row.addLayout(self.pcb_badge_container)
         self.pcb_layout.addLayout(pcb_header_row)
 
-        # Content of PCB Inspector
         self.pcb_content = QWidget()
         self.pcb_grid = QVBoxLayout(self.pcb_content)
         self.pcb_grid.setContentsMargins(0, 0, 0, 0)
         self.pcb_grid.setSpacing(10)
-        self.pcb_layout.addWidget(self.pcb_content)
+        self.pcb_layout.addWidget(self.pcb_content, stretch=1)
 
-        layout.addWidget(self.pcb_card)
+        splitter.addWidget(self.pcb_card)
+        splitter.setStretchFactor(0, 3)
+        splitter.setStretchFactor(1, 2)
+
+        layout.addWidget(splitter, stretch=1)
 
         scroll_area.setWidget(container)
         outer_layout.addWidget(scroll_area)
+        self._sync_theme_icons()
+
+    def _sync_theme_icons(self, *_args: object) -> None:
+        self.create_btn.setIcon(render_icon("process", self._theme_mgr.tokens["surface"], 15))
 
     def _open_create_dialog(self) -> None:
         """Open the Create Process modal dialog and spawn process upon confirmation."""
@@ -299,7 +307,6 @@ class ProcessPage(QWidget):
 
     def refresh(self) -> None:
         """Update summary cards, process table, and PCB inspector from actual ProcessManager data."""
-        # 1. Update summary cards
         counts = self.manager.get_summary_counts()
         self.card_total.set_value(str(counts["total"]))
         self.card_new.set_value(str(counts["new"]))
@@ -307,7 +314,6 @@ class ProcessPage(QWidget):
         self.card_running.set_value(str(counts["running"]))
         self.card_terminated.set_value(str(counts["terminated"]))
 
-        # 2. Update process table
         processes = self.manager.get_all_processes()
         self.table_count_label.setText(f"{len(processes)} process{'es' if len(processes) != 1 else ''}")
 
@@ -326,18 +332,15 @@ class ProcessPage(QWidget):
             if self._selected_pid == proc.pid:
                 selected_row = row
 
-            # Col 0: PID
             pid_item = QTableWidgetItem(f"P{proc.pid}")
             pid_item.setTextAlignment(Qt.AlignmentFlag.AlignCenter)
             pid_item.setFlags(Qt.ItemFlag.ItemIsEnabled | Qt.ItemFlag.ItemIsSelectable)
             self.table.setItem(row, 0, pid_item)
 
-            # Col 1: Name
             name_item = QTableWidgetItem(proc.name)
             name_item.setFlags(Qt.ItemFlag.ItemIsEnabled | Qt.ItemFlag.ItemIsSelectable)
             self.table.setItem(row, 1, name_item)
 
-            # Col 2: State Badge
             badge_widget = QWidget()
             badge_layout = QHBoxLayout(badge_widget)
             badge_layout.setContentsMargins(6, 2, 6, 2)
@@ -345,23 +348,19 @@ class ProcessPage(QWidget):
             badge_layout.addWidget(StateBadge(proc.state))
             self.table.setCellWidget(row, 2, badge_widget)
 
-            # Col 3: Arrival Time
-            arrival_item = QTableWidgetItem(f"{proc.arrival_time} ticks")
+            arrival_item = QTableWidgetItem(f"{proc.arrival_time}t")
             arrival_item.setTextAlignment(Qt.AlignmentFlag.AlignCenter)
             arrival_item.setFlags(Qt.ItemFlag.ItemIsEnabled | Qt.ItemFlag.ItemIsSelectable)
             self.table.setItem(row, 3, arrival_item)
 
-            # Col 4: Priority
             priority_item = QTableWidgetItem(str(proc.priority))
             priority_item.setTextAlignment(Qt.AlignmentFlag.AlignCenter)
             priority_item.setFlags(Qt.ItemFlag.ItemIsEnabled | Qt.ItemFlag.ItemIsSelectable)
             self.table.setItem(row, 4, priority_item)
 
-            # Col 5: Actions
             actions_widget = self._create_actions_widget(proc)
             self.table.setCellWidget(row, 5, actions_widget)
 
-        # Maintain or set selection
         if selected_row >= 0:
             self.table.selectRow(selected_row)
             self._update_pcb_panel(self.manager.get_process(self._selected_pid))
@@ -383,41 +382,41 @@ class ProcessPage(QWidget):
         pid = proc.pid
 
         if proc.state == ProcessState.NEW:
-            btn_ready = QPushButton("Move to Ready →")
+            btn_ready = QPushButton("Ready")
             btn_ready.setProperty("class", "btn_action_primary")
             btn_ready.setCursor(Qt.CursorShape.PointingHandCursor)
             btn_ready.clicked.connect(lambda: self._handle_transition(pid, ProcessState.READY))
             layout.addWidget(btn_ready)
 
         elif proc.state == ProcessState.READY:
-            btn_run = QPushButton("Dispatch → Run")
+            btn_run = QPushButton("Dispatch")
             btn_run.setProperty("class", "btn_action_primary")
             btn_run.setCursor(Qt.CursorShape.PointingHandCursor)
             btn_run.clicked.connect(lambda: self._handle_transition(pid, ProcessState.RUNNING))
             layout.addWidget(btn_run)
 
-            btn_term = QPushButton("Terminate")
+            btn_term = QPushButton("Kill")
             btn_term.setProperty("class", "btn_danger")
             btn_term.setCursor(Qt.CursorShape.PointingHandCursor)
             btn_term.clicked.connect(lambda: self._confirm_and_terminate(pid, proc.name))
             layout.addWidget(btn_term)
 
         elif proc.state == ProcessState.RUNNING:
-            btn_yield = QPushButton("Yield → Ready")
+            btn_yield = QPushButton("Yield")
             btn_yield.setProperty("class", "btn_action")
             btn_yield.setCursor(Qt.CursorShape.PointingHandCursor)
             btn_yield.clicked.connect(lambda: self._handle_transition(pid, ProcessState.READY))
             layout.addWidget(btn_yield)
 
-            btn_term = QPushButton("Terminate")
+            btn_term = QPushButton("Kill")
             btn_term.setProperty("class", "btn_danger")
             btn_term.setCursor(Qt.CursorShape.PointingHandCursor)
             btn_term.clicked.connect(lambda: self._confirm_and_terminate(pid, proc.name))
             layout.addWidget(btn_term)
 
         elif proc.state == ProcessState.TERMINATED:
-            lbl = QLabel("Terminated (Inactive)")
-            lbl.setStyleSheet("color: #94A3B8; font-size: 11px; font-style: italic;")
+            lbl = QLabel("Retired")
+            lbl.setProperty("class", "muted_text")
             layout.addWidget(lbl)
 
         return widget
@@ -459,81 +458,92 @@ class ProcessPage(QWidget):
                 except ValueError:
                     pass
 
-    def _update_pcb_panel(self, proc: Optional[Process]) -> None:
-        """Populate the PCB Details inspector panel."""
-        # Clear existing content
-        while self.pcb_grid.count():
-            child = self.pcb_grid.takeAt(0)
+    def _clear_layout(self, target_layout: object) -> None:
+        while target_layout.count():
+            child = target_layout.takeAt(0)
             if child.widget():
                 child.widget().deleteLater()
             elif child.layout():
-                while child.layout().count():
-                    sub = child.layout().takeAt(0)
-                    if sub.widget():
-                        sub.widget().deleteLater()
+                self._clear_layout(child.layout())
 
-        while self.pcb_badge_container.count():
-            b = self.pcb_badge_container.takeAt(0)
-            if b.widget():
-                b.widget().deleteLater()
+    def _update_pcb_panel(self, proc: Optional[Process]) -> None:
+        """Populate the PCB Details inspector panel using theme-aware components."""
+        self._clear_layout(self.pcb_grid)
+        self._clear_layout(self.pcb_badge_container)
 
         if proc is None:
-            self.pcb_title.setText("Process Control Block (PCB) Inspector")
-            placeholder = QLabel("Select any process from the table above to inspect its Process Control Block (PCB).")
-            placeholder.setStyleSheet("font-size: 12px; color: #64748B; font-style: italic; padding: 12px 0;")
+            self.pcb_title.setText("PCB Inspector")
+            placeholder = QLabel(
+                "Select a process from the table to inspect its Process Control Block (PCB), registers, and timeline."
+            )
+            placeholder.setProperty("class", "muted_text")
+            placeholder.setWordWrap(True)
             self.pcb_grid.addWidget(placeholder)
+            self.pcb_grid.addStretch()
             return
 
         pcb = proc.pcb
-        self.pcb_title.setText(f"Process Control Block (PCB) — PID: {pcb.pid} ({pcb.name})")
+        self.pcb_title.setText(f"PCB — PID: {pcb.pid} ({pcb.name})")
         self.pcb_badge_container.addWidget(StateBadge(pcb.state))
 
-        # Two-column metadata grid
-        grid_layout = QHBoxLayout()
-        grid_layout.setSpacing(20)
+        # Structured key-value summary well
+        meta_well = QFrame()
+        meta_well.setProperty("class", "inset_well")
+        meta_grid = QGridLayout(meta_well)
+        meta_grid.setContentsMargins(12, 10, 12, 10)
+        meta_grid.setSpacing(8)
 
-        # Left column
-        col1 = QVBoxLayout()
-        col1.setSpacing(6)
-        col1.addWidget(QLabel(f"<b>Process Identifier:</b> PID {pcb.pid}"))
-        col1.addWidget(QLabel(f"<b>Process Name:</b> {pcb.name}"))
-        col1.addWidget(QLabel(f"<b>Current State:</b> {pcb.state.value}"))
-        col1.addWidget(QLabel(f"<b>Priority:</b> {pcb.priority}"))
-        grid_layout.addLayout(col1)
+        fields = [
+            ("PID", f"P{pcb.pid}"),
+            ("State", pcb.state.value),
+            ("Priority", str(pcb.priority)),
+            ("Arrival", f"{pcb.arrival_time} ticks"),
+            ("Program Counter", f"0x{pcb.program_counter:04X}"),
+            ("Memory Limit", f"{pcb.memory_limit_kb} KB"),
+        ]
+        for idx, (k, v) in enumerate(fields):
+            r = idx // 2
+            c = (idx % 2) * 2
+            kl = QLabel(k)
+            kl.setProperty("class", "field_label")
+            vl = QLabel(v)
+            vl.setProperty("class", "mono_label")
+            meta_grid.addWidget(kl, r, c)
+            meta_grid.addWidget(vl, r, c + 1)
 
-        # Right column
-        col2 = QVBoxLayout()
-        col2.setSpacing(6)
-        col2.addWidget(QLabel(f"<b>Arrival Time:</b> {pcb.arrival_time} ticks"))
-        col2.addWidget(QLabel(f"<b>Program Counter (PC):</b> 0x{pcb.program_counter:04X}"))
-        col2.addWidget(QLabel(f"<b>Memory Allocated:</b> {pcb.memory_limit_kb} KB"))
-        regs = " | ".join(f"{k}={v}" for k, v in pcb.registers.items())
-        col2.addWidget(QLabel(f"<b>CPU Registers:</b> {regs}"))
-        grid_layout.addLayout(col2)
+        self.pcb_grid.addWidget(meta_well)
 
-        self.pcb_grid.addLayout(grid_layout)
+        # CPU Registers
+        reg_lbl = QLabel("CPU Registers")
+        reg_lbl.setProperty("class", "field_label")
+        self.pcb_grid.addWidget(reg_lbl)
 
-        # State Transition History Section
-        history_title = QLabel("PCB State Transition History:")
-        history_title.setStyleSheet("font-size: 12px; font-weight: 700; margin-top: 6px;")
+        regs_text = "   ".join(f"{k}={v}" for k, v in pcb.registers.items()) or "None"
+        regs_well = QLabel(regs_text)
+        regs_well.setProperty("class", "mono_well")
+        regs_well.setWordWrap(True)
+        self.pcb_grid.addWidget(regs_well)
+
+        # State Transition Timeline
+        history_title = QLabel("State Transition Timeline")
+        history_title.setProperty("class", "field_label")
         self.pcb_grid.addWidget(history_title)
 
         history_box = QFrame()
-        history_box.setStyleSheet(
-            "background-color: #F8FAFC; border: 1px solid #E2E8F0; border-radius: 6px; padding: 8px;"
-        )
+        history_box.setProperty("class", "inset_well")
         history_layout = QVBoxLayout(history_box)
-        history_layout.setContentsMargins(6, 6, 6, 6)
+        history_layout.setContentsMargins(10, 8, 10, 8)
         history_layout.setSpacing(4)
 
         for entry in pcb.state_history:
             from_st, to_st, tick = entry
             if from_st == to_st:
-                text = f"• Tick {tick}: Initialized in <b>[{to_st.value}]</b>"
+                text = f"t={tick:>2}  INIT -> {to_st.value}"
             else:
-                text = f"• Tick {tick}: Transitioned <b>[{from_st.value}]</b> → <b>[{to_st.value}]</b>"
+                text = f"t={tick:>2}  {from_st.value} -> {to_st.value}"
             lbl = QLabel(text)
-            lbl.setStyleSheet("font-size: 11px; color: #334155;")
+            lbl.setProperty("class", "mono_label")
             history_layout.addWidget(lbl)
 
         self.pcb_grid.addWidget(history_box)
+        self.pcb_grid.addStretch()

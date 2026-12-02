@@ -8,13 +8,22 @@ from core.scheduling.models import (
 )
 from core.scheduling.scheduler import CPUScheduler
 from ui.components.stat_card import StatCard
+from ui.components.telemetry_strip import TelemetryStrip
 from ui.components.gantt_chart import GanttChartWidget
+from ui.components.icons import render_icon
+from ui.themes.theme_manager import ThemeManager
 from ui.qt_compat import (
     Qt, QWidget, QVBoxLayout, QHBoxLayout, QLabel, QPushButton, QFrame,
     QTableWidget, QTableWidgetItem, QHeaderView, QDialog, QLineEdit,
     QSpinBox, QFormLayout, QMessageBox, QComboBox, QSlider, QTimer,
-    QScrollArea, QSizePolicy
+    QScrollArea, QSplitter, QSize
 )
+
+
+def _polish(widget: QWidget) -> None:
+    if hasattr(widget, "style") and widget.style() is not None:
+        widget.style().unpolish(widget)
+        widget.style().polish(widget)
 
 
 class AddScheduleProcessDialog(QDialog):
@@ -32,8 +41,8 @@ class AddScheduleProcessDialog(QDialog):
         layout.setContentsMargins(20, 20, 20, 20)
         layout.setSpacing(14)
 
-        title = QLabel("Add Process")
-        title.setStyleSheet("font-size: 15px; font-weight: 700;")
+        title = QLabel("Add Process to Workload")
+        title.setProperty("class", "section_title")
         layout.addWidget(title)
 
         form = QFormLayout()
@@ -61,7 +70,8 @@ class AddScheduleProcessDialog(QDialog):
         layout.addLayout(form)
 
         self.error_label = QLabel("")
-        self.error_label.setStyleSheet("color: #EF4444; font-size: 11px; font-weight: 600;")
+        self.error_label.setProperty("class", "status_banner")
+        self.error_label.setProperty("status", "error")
         self.error_label.setVisible(False)
         layout.addWidget(self.error_label)
 
@@ -99,7 +109,7 @@ class AddScheduleProcessDialog(QDialog):
 
 
 class CPUPage(QWidget):
-    """CPU Scheduling interactive simulation view."""
+    """CPU Scheduling interactive simulation view (Academic Timeline Studio)."""
 
     SAMPLE_WORKLOAD = [
         ("P1", 0, 6, 2),
@@ -119,13 +129,15 @@ class CPUPage(QWidget):
         self._workload: List[Process] = []
         self._next_pid: int = 1
         self._last_result: Optional[SchedulingResult] = None
+        self._algo_buttons: List[QPushButton] = []
+        self._theme_mgr = ThemeManager.get_instance()
 
-        # Playback timer
         self._timer = QTimer(self)
         self._timer.timeout.connect(self._on_timer_tick)
         self._tick_interval_ms: int = 500
 
         self._setup_ui()
+        self._theme_mgr.theme_changed.connect(self._sync_theme_icons)
         self.load_sample_workload()
 
     def _setup_ui(self) -> None:
@@ -138,60 +150,51 @@ class CPUPage(QWidget):
 
         container = QWidget()
         layout = QVBoxLayout(container)
-        layout.setContentsMargins(24, 24, 24, 24)
-        layout.setSpacing(20)
+        layout.setContentsMargins(20, 18, 20, 20)
+        layout.setSpacing(14)
 
-        # 1. Header Card
-        header_card = QFrame()
-        header_card.setProperty("class", "content_card")
-        header_layout = QVBoxLayout(header_card)
-        header_layout.setContentsMargins(20, 16, 20, 16)
-        header_layout.setSpacing(4)
-
-        title_label = QLabel("⚡  CPU Scheduling")
-        title_label.setObjectName("page_heading")
-
-        desc_label = QLabel(
-            "Simulate First-Come First-Served (FCFS), Shortest Job First (SJF), and Round Robin (RR) "
-            "algorithms with Gantt chart timeline visualization, step-by-step playback, and turnaround analytics."
-        )
-        desc_label.setObjectName("page_subheading")
-        desc_label.setWordWrap(True)
-
-        header_layout.addWidget(title_label)
-        header_layout.addWidget(desc_label)
-        layout.addWidget(header_card)
-
-        # 2. Algorithm & Workload Controls Card
+        # 1. Top Command Strip
         ctrl_card = QFrame()
         ctrl_card.setProperty("class", "content_card")
         ctrl_layout = QVBoxLayout(ctrl_card)
-        ctrl_layout.setContentsMargins(18, 18, 18, 18)
-        ctrl_layout.setSpacing(14)
+        ctrl_layout.setContentsMargins(16, 12, 16, 12)
+        ctrl_layout.setSpacing(10)
 
-        # Row 1: Algorithm selection & Quantum
+        # Row 1: Segmented Algorithm Selector, Quantum & Primary Run CTA
         row1 = QHBoxLayout()
-        row1.setSpacing(12)
+        row1.setSpacing(8)
 
-        algo_label = QLabel("Scheduling Algorithm:")
-        algo_label.setStyleSheet("font-weight: 600; font-size: 13px;")
+        algo_label = QLabel("Algorithm")
+        algo_label.setProperty("class", "field_label")
         row1.addWidget(algo_label)
 
+        # Synced QComboBox kept hidden for deterministic API/test access
         self.algo_combo = QComboBox()
         self.algo_combo.addItem("First-Come, First-Served (FCFS)", SchedulingAlgorithm.FCFS)
         self.algo_combo.addItem("Shortest Job First (SJF - Non-preemptive)", SchedulingAlgorithm.SJF)
         self.algo_combo.addItem("Round Robin (RR)", SchedulingAlgorithm.ROUND_ROBIN)
         self.algo_combo.currentIndexChanged.connect(self._on_algo_changed)
+        self.algo_combo.setVisible(False)
         row1.addWidget(self.algo_combo)
 
-        # Quantum Container
-        self.quantum_label = QLabel("Time Quantum (q):")
-        self.quantum_label.setStyleSheet("font-weight: 600; font-size: 13px; margin-left: 8px;")
+        for idx, label in enumerate(("FCFS", "SJF (Non-Preemptive)", "Round Robin")):
+            seg_btn = QPushButton(label)
+            seg_btn.setProperty("class", "seg_btn")
+            seg_btn.setProperty("active", "true" if idx == 0 else "false")
+            seg_btn.setCursor(Qt.CursorShape.PointingHandCursor)
+            seg_btn.clicked.connect(lambda _c=False, i=idx: self._select_algo_index(i))
+            self._algo_buttons.append(seg_btn)
+            row1.addWidget(seg_btn)
+
+        row1.addSpacing(6)
+        self.quantum_label = QLabel("Quantum q")
+        self.quantum_label.setProperty("class", "field_label")
         row1.addWidget(self.quantum_label)
 
         self.quantum_input = QSpinBox()
         self.quantum_input.setRange(1, 20)
         self.quantum_input.setValue(2)
+        self.quantum_input.setFixedWidth(64)
         row1.addWidget(self.quantum_input)
 
         self.quantum_label.setVisible(False)
@@ -199,96 +202,119 @@ class CPUPage(QWidget):
 
         row1.addStretch()
 
-        self.run_btn = QPushButton("▶ Run Scheduling")
+        self.run_btn = QPushButton("Run Scheduling")
         self.run_btn.setProperty("class", "btn_primary")
+        self.run_btn.setIconSize(QSize(14, 14))
         self.run_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self.run_btn.clicked.connect(self.run_scheduling)
         row1.addWidget(self.run_btn)
 
         ctrl_layout.addLayout(row1)
 
-        # Row 2: Workload Management buttons
+        div_top = QFrame()
+        div_top.setProperty("class", "hairline_h")
+        ctrl_layout.addWidget(div_top)
+
+        # Row 2: Workload Management
         row2 = QHBoxLayout()
-        row2.setSpacing(10)
+        row2.setSpacing(8)
 
         add_proc_btn = QPushButton("+ Add Process")
         add_proc_btn.setProperty("class", "btn_secondary")
         add_proc_btn.clicked.connect(self._open_add_dialog)
         row2.addWidget(add_proc_btn)
 
-        sample_btn = QPushButton("Load Sample Workload")
+        sample_btn = QPushButton("Sample Workload")
         sample_btn.setProperty("class", "btn_secondary")
         sample_btn.clicked.connect(self.load_sample_workload)
         row2.addWidget(sample_btn)
 
-        import_btn = QPushButton("Import from Process Manager")
+        import_btn = QPushButton("Import from PM")
         import_btn.setProperty("class", "btn_secondary")
         import_btn.clicked.connect(self.import_from_process_manager)
         row2.addWidget(import_btn)
 
         clear_btn = QPushButton("Clear Workload")
-        clear_btn.setProperty("class", "btn_secondary")
+        clear_btn.setProperty("class", "btn_ghost")
         clear_btn.clicked.connect(self.clear_workload)
         row2.addWidget(clear_btn)
 
         row2.addStretch()
         self.workload_count_label = QLabel("0 processes in workload")
-        self.workload_count_label.setStyleSheet("color: #475569; font-size: 12px;")
+        self.workload_count_label.setProperty("class", "mono_label")
         row2.addWidget(self.workload_count_label)
 
         ctrl_layout.addLayout(row2)
         layout.addWidget(ctrl_card)
 
-        # 3. Interactive Gantt Chart & Timeline Controls Card
+        # 2. Performance Telemetry Strip
+        self.card_avg_wait = StatCard(title="Avg Wait", value="0.0 ms", subtitle="Per process")
+        self.card_avg_ta = StatCard(title="Avg Turnaround", value="0.0 ms", subtitle="Arrival to done")
+        self.card_avg_resp = StatCard(title="Avg Response", value="0.0 ms", subtitle="First dispatch")
+        self.card_util = StatCard(title="CPU Util", value="0.0%", subtitle="Active ratio")
+        self.card_throughput = StatCard(title="Throughput", value="0.00", subtitle="Procs / tick")
+
+        metrics_strip = TelemetryStrip([
+            self.card_avg_wait,
+            self.card_avg_ta,
+            self.card_avg_resp,
+            self.card_util,
+            self.card_throughput,
+        ])
+        layout.addWidget(metrics_strip)
+
+        # 3. Focal Gantt Chart & Transport Dock
         gantt_card = QFrame()
         gantt_card.setProperty("class", "content_card")
         gantt_layout = QVBoxLayout(gantt_card)
-        gantt_layout.setContentsMargins(18, 18, 18, 18)
-        gantt_layout.setSpacing(14)
+        gantt_layout.setContentsMargins(16, 14, 16, 14)
+        gantt_layout.setSpacing(10)
 
         gantt_header = QHBoxLayout()
         gantt_title = QLabel("Execution Gantt Chart")
-        gantt_title.setStyleSheet("font-size: 14px; font-weight: 700;")
+        gantt_title.setProperty("class", "section_title")
         gantt_header.addWidget(gantt_title)
         gantt_header.addStretch()
 
         self.time_display_label = QLabel("Simulation Time: t = 0 / 0 ticks")
-        self.time_display_label.setObjectName("status_badge")
+        self.time_display_label.setProperty("class", "mono_well")
         gantt_header.addWidget(self.time_display_label)
         gantt_layout.addLayout(gantt_header)
 
-        # Vector Gantt Chart Canvas
         self.gantt_chart = GanttChartWidget()
         gantt_layout.addWidget(self.gantt_chart)
 
-        # Playback Controls Bar
         playback_row = QHBoxLayout()
         playback_row.setSpacing(8)
 
-        self.btn_reset = QPushButton("⏮ Reset")
+        self.btn_reset = QPushButton("Reset")
         self.btn_reset.setProperty("class", "btn_secondary")
+        self.btn_reset.setIconSize(QSize(14, 14))
         self.btn_reset.clicked.connect(self.reset_simulation)
         playback_row.addWidget(self.btn_reset)
 
-        self.btn_prev = QPushButton("◀ Prev Step")
+        self.btn_prev = QPushButton("Prev")
         self.btn_prev.setProperty("class", "btn_secondary")
+        self.btn_prev.setIconSize(QSize(14, 14))
         self.btn_prev.clicked.connect(self.previous_step)
         playback_row.addWidget(self.btn_prev)
 
-        self.btn_play = QPushButton("▶ Play")
+        self.btn_play = QPushButton("Play")
         self.btn_play.setProperty("class", "btn_action_primary")
+        self.btn_play.setIconSize(QSize(14, 14))
         self.btn_play.clicked.connect(self.toggle_play)
         playback_row.addWidget(self.btn_play)
 
-        self.btn_next = QPushButton("▶ Next Step")
+        self.btn_next = QPushButton("Next")
         self.btn_next.setProperty("class", "btn_secondary")
+        self.btn_next.setIconSize(QSize(14, 14))
         self.btn_next.clicked.connect(self.next_step)
         playback_row.addWidget(self.btn_next)
 
-        playback_row.addSpacing(16)
+        playback_row.addSpacing(14)
 
-        speed_lbl = QLabel("Speed:")
-        speed_lbl.setStyleSheet("font-size: 12px; font-weight: 600;")
+        speed_lbl = QLabel("Cadence")
+        speed_lbl.setProperty("class", "field_label")
         playback_row.addWidget(speed_lbl)
 
         self.speed_slider = QSlider(Qt.Orientation.Horizontal)
@@ -298,96 +324,120 @@ class CPUPage(QWidget):
         self.speed_slider.setFixedWidth(120)
         playback_row.addWidget(self.speed_slider)
 
-        self.speed_val_label = QLabel("500ms")
-        self.speed_val_label.setStyleSheet("font-size: 11px; color: #475569; min-width: 45px;")
+        self.speed_val_label = QLabel("500 ms")
+        self.speed_val_label.setProperty("class", "mono_label")
+        self.speed_val_label.setMinimumWidth(52)
         playback_row.addWidget(self.speed_val_label)
 
         playback_row.addStretch()
         gantt_layout.addLayout(playback_row)
         layout.addWidget(gantt_card)
 
-        # 4. Live CPU & Ready Queue Inspector Card
-        inspector_card = QFrame()
-        inspector_card.setProperty("class", "content_card")
-        inspector_layout = QHBoxLayout(inspector_card)
-        inspector_layout.setContentsMargins(18, 14, 18, 14)
-        inspector_layout.setSpacing(24)
+        # 4. Asymmetric Lower Split: Metrics Table (64%) | Execution State Inspector (36%)
+        lower_split = QSplitter(Qt.Orientation.Horizontal)
+        lower_split.setChildrenCollapsible(False)
 
-        # Left: CPU Core Status
-        cpu_box = QVBoxLayout()
-        cpu_title = QLabel("Active CPU Core Status")
-        cpu_title.setStyleSheet("font-size: 12px; font-weight: 700; color: #475569; text-transform: uppercase;")
-        self.cpu_status_label = QLabel("CPU IDLE")
-        self.cpu_status_label.setStyleSheet("font-size: 15px; font-weight: 700; color: #4F46E5; margin-top: 2px;")
-        cpu_box.addWidget(cpu_title)
-        cpu_box.addWidget(self.cpu_status_label)
-        inspector_layout.addLayout(cpu_box)
-
-        # Divider
-        div = QFrame()
-        div.setFrameShape(QFrame.Shape.HLine)
-        div.setStyleSheet("color: #E2E8F0; max-width: 1px;")
-        inspector_layout.addWidget(div)
-
-        # Right: Ready Queue
-        queue_box = QVBoxLayout()
-        queue_title = QLabel("Ready Queue (Waiting for CPU)")
-        queue_title.setStyleSheet("font-size: 12px; font-weight: 700; color: #475569; text-transform: uppercase;")
-        self.ready_queue_label = QLabel("[ Empty ]")
-        self.ready_queue_label.setStyleSheet("font-size: 13px; font-weight: 600; color: #0EA5E9; margin-top: 2px;")
-        queue_box.addWidget(queue_title)
-        queue_box.addWidget(self.ready_queue_label)
-        inspector_layout.addLayout(queue_box)
-
-        layout.addWidget(inspector_card)
-
-        # 5. Performance Summary Cards (5 StatCards)
-        metrics_row = QHBoxLayout()
-        metrics_row.setSpacing(12)
-
-        self.card_avg_wait = StatCard(title="Avg Waiting Time", value="0.0 ms", subtitle="Per process", tag="TW")
-        self.card_avg_ta = StatCard(title="Avg Turnaround", value="0.0 ms", subtitle="Arrival to completion", tag="TTA")
-        self.card_avg_resp = StatCard(title="Avg Response", value="0.0 ms", subtitle="First run delay", tag="TR")
-        self.card_util = StatCard(title="CPU Utilization", value="0.0%", subtitle="Active compute ratio", tag="UTIL")
-        self.card_throughput = StatCard(title="Throughput", value="0.00", subtitle="Completed / tick", tag="THROUGHPUT")
-
-        metrics_row.addWidget(self.card_avg_wait)
-        metrics_row.addWidget(self.card_avg_ta)
-        metrics_row.addWidget(self.card_avg_resp)
-        metrics_row.addWidget(self.card_util)
-        metrics_row.addWidget(self.card_throughput)
-        layout.addLayout(metrics_row)
-
-        # 6. Results Process Metrics Table
         results_card = QFrame()
         results_card.setProperty("class", "content_card")
+        results_card.setMinimumWidth(420)
         results_layout = QVBoxLayout(results_card)
-        results_layout.setContentsMargins(18, 18, 18, 18)
+        results_layout.setContentsMargins(16, 14, 16, 14)
         results_layout.setSpacing(10)
 
         results_title = QLabel("Per-Process Scheduling Metrics")
-        results_title.setStyleSheet("font-size: 14px; font-weight: 700;")
+        results_title.setProperty("class", "section_title")
         results_layout.addWidget(results_title)
 
         self.results_table = QTableWidget()
         self.results_table.setColumnCount(8)
         self.results_table.setHorizontalHeaderLabels([
-            "PID", "Process Name", "Arrival", "Burst", "Completion", "Turnaround", "Waiting", "Response"
+            "PID", "Name", "Arr", "Burst", "Done", "TA", "Wait", "Resp"
         ])
-        for col in range(8):
-            self.results_table.horizontalHeader().setSectionResizeMode(col, QHeaderView.ResizeMode.Stretch)
+        self.results_table.horizontalHeader().setSectionResizeMode(0, QHeaderView.ResizeMode.ResizeToContents)
+        self.results_table.horizontalHeader().setSectionResizeMode(1, QHeaderView.ResizeMode.Stretch)
+        for col in range(2, 8):
+            self.results_table.horizontalHeader().setSectionResizeMode(col, QHeaderView.ResizeMode.ResizeToContents)
         self.results_table.verticalHeader().setVisible(False)
         self.results_table.setAlternatingRowColors(True)
-        self.results_table.setMinimumHeight(160)
-        results_layout.addWidget(self.results_table)
+        self.results_table.setMinimumHeight(180)
+        results_layout.addWidget(self.results_table, stretch=1)
 
-        layout.addWidget(results_card)
+        lower_split.addWidget(results_card)
+
+        # Right: Execution State Inspector
+        inspector_card = QFrame()
+        inspector_card.setProperty("class", "content_card")
+        inspector_card.setMinimumWidth(240)
+        inspector_layout = QVBoxLayout(inspector_card)
+        inspector_layout.setContentsMargins(16, 14, 16, 14)
+        inspector_layout.setSpacing(12)
+
+        insp_title = QLabel("Execution State")
+        insp_title.setProperty("class", "section_title")
+        inspector_layout.addWidget(insp_title)
+
+        cpu_title = QLabel("Active CPU Core")
+        cpu_title.setProperty("class", "field_label")
+        inspector_layout.addWidget(cpu_title)
+
+        self.cpu_status_label = QLabel("CPU IDLE")
+        self.cpu_status_label.setProperty("class", "status_banner")
+        self.cpu_status_label.setProperty("status", "")
+        self.cpu_status_label.setWordWrap(True)
+        inspector_layout.addWidget(self.cpu_status_label)
+
+        div = QFrame()
+        div.setProperty("class", "hairline_h")
+        inspector_layout.addWidget(div)
+
+        queue_title = QLabel("Ready Queue")
+        queue_title.setProperty("class", "field_label")
+        inspector_layout.addWidget(queue_title)
+
+        self.ready_queue_label = QLabel("[ Empty ]")
+        self.ready_queue_label.setProperty("class", "mono_well")
+        self.ready_queue_label.setWordWrap(True)
+        inspector_layout.addWidget(self.ready_queue_label)
+
+        inspector_layout.addStretch()
+        lower_split.addWidget(inspector_card)
+        lower_split.setStretchFactor(0, 64)
+        lower_split.setStretchFactor(1, 36)
+
+        layout.addWidget(lower_split, stretch=1)
 
         scroll_area.setWidget(container)
         outer_layout.addWidget(scroll_area)
+        self._sync_theme_icons()
+
+    def _sync_theme_icons(self, *_args: object) -> None:
+        t = self._theme_mgr.tokens
+        self.run_btn.setIcon(render_icon("play", t["surface"], 14))
+        self.btn_reset.setIcon(render_icon("reset", t["text_secondary"], 14))
+        self.btn_prev.setIcon(render_icon("step_back", t["text_secondary"], 14))
+        self.btn_next.setIcon(render_icon("step_fwd", t["text_secondary"], 14))
+        self._update_play_button_appearance()
+
+    def _update_play_button_appearance(self) -> None:
+        t = self._theme_mgr.tokens
+        if self._timer.isActive():
+            self.btn_play.setText("Pause")
+            self.btn_play.setIcon(render_icon("pause", t["surface"], 14))
+        else:
+            self.btn_play.setText("Play")
+            self.btn_play.setIcon(render_icon("play", t["surface"], 14))
+
+    def _select_algo_index(self, idx: int) -> None:
+        self.algo_combo.setCurrentIndex(idx)
+        self.run_scheduling()
 
     def _on_algo_changed(self) -> None:
-        """Toggle time quantum input when Round Robin is selected."""
+        """Toggle time quantum input when Round Robin is selected and sync segmented buttons."""
+        current_idx = self.algo_combo.currentIndex()
+        for idx, btn in enumerate(self._algo_buttons):
+            btn.setProperty("active", "true" if idx == current_idx else "false")
+            _polish(btn)
+
         algo = self.algo_combo.currentData()
         is_rr = algo == SchedulingAlgorithm.ROUND_ROBIN
         self.quantum_label.setVisible(is_rr)
@@ -436,7 +486,6 @@ class CPUPage(QWidget):
 
         self._workload.clear()
         for p in all_procs:
-            # Clone process for independent scheduling simulation
             cloned = Process(
                 pid=p.pid,
                 name=p.name,
@@ -464,7 +513,7 @@ class CPUPage(QWidget):
     def run_scheduling(self) -> None:
         """Execute the selected CPU scheduling algorithm on the current workload."""
         self._timer.stop()
-        self.btn_play.setText("▶ Play")
+        self._update_play_button_appearance()
 
         if not self._workload:
             self._last_result = None
@@ -473,13 +522,14 @@ class CPUPage(QWidget):
             self._update_metrics_cards(None)
             self.time_display_label.setText("Simulation Time: t = 0 / 0 ticks")
             self.cpu_status_label.setText("CPU IDLE")
+            self.cpu_status_label.setProperty("status", "")
+            _polish(self.cpu_status_label)
             self.ready_queue_label.setText("[ Empty ]")
             return
 
         algo = self.algo_combo.currentData()
         q = self.quantum_input.value()
 
-        # Clone workload so simulation doesn't mutate base objects
         workload_copy = [
             Process(
                 pid=p.pid,
@@ -494,12 +544,10 @@ class CPUPage(QWidget):
         result = self.scheduler.schedule(algo, workload_copy, time_quantum=q)
         self._last_result = result
 
-        # Render full Gantt chart
         self.gantt_chart.set_data(result.gantt_chart, result.total_time, current_tick=0)
         self._update_results_table(result.process_metrics)
         self._update_metrics_cards(result)
 
-        # Set initial simulation step at t=0
         state0 = self.scheduler.get_step_at(0)
         self._render_step_state(state0)
 
@@ -519,7 +567,11 @@ class CPUPage(QWidget):
             for col in range(8):
                 item = self.results_table.item(row, col)
                 if item:
-                    item.setTextAlignment(Qt.AlignmentFlag.AlignCenter)
+                    item.setTextAlignment(
+                        Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter
+                        if col == 1
+                        else Qt.AlignmentFlag.AlignCenter
+                    )
 
     def _update_metrics_cards(self, result: Optional[SchedulingResult]) -> None:
         """Update the 5 summary cards with algorithm performance results."""
@@ -542,6 +594,8 @@ class CPUPage(QWidget):
         if state is None or self._last_result is None:
             self.time_display_label.setText("Simulation Time: t = 0 / 0 ticks")
             self.cpu_status_label.setText("CPU IDLE")
+            self.cpu_status_label.setProperty("status", "")
+            _polish(self.cpu_status_label)
             self.ready_queue_label.setText("[ Empty ]")
             self.gantt_chart.set_playhead(None)
             return
@@ -552,19 +606,18 @@ class CPUPage(QWidget):
         self.gantt_chart.set_playhead(t)
 
         if state.is_idle:
-            self.cpu_status_label.setText("● CPU IDLE")
-            self.cpu_status_label.setStyleSheet("font-size: 14px; font-weight: 700; color: #94A3B8;")
+            self.cpu_status_label.setText("IDLE")
+            self.cpu_status_label.setProperty("status", "")
         else:
-            self.cpu_status_label.setText(f"● P{state.running_process_pid}: {state.running_process_name}")
-            self.cpu_status_label.setStyleSheet("font-size: 14px; font-weight: 700; color: #10B981;")
+            self.cpu_status_label.setText(f"ACTIVE: P{state.running_process_pid} ({state.running_process_name})")
+            self.cpu_status_label.setProperty("status", "safe")
+        _polish(self.cpu_status_label)
 
         if state.ready_queue_pids:
-            q_str = " → ".join(f"P{pid}" for pid in state.ready_queue_pids)
+            q_str = " -> ".join(f"P{pid}" for pid in state.ready_queue_pids)
             self.ready_queue_label.setText(f"[ {q_str} ]")
-            self.ready_queue_label.setStyleSheet("font-size: 13px; font-weight: 600; color: #0EA5E9;")
         else:
             self.ready_queue_label.setText("[ Empty ]")
-            self.ready_queue_label.setStyleSheet("font-size: 13px; font-weight: 600; color: #94A3B8;")
 
     def next_step(self) -> None:
         """Advance simulation by 1 tick."""
@@ -579,7 +632,7 @@ class CPUPage(QWidget):
     def reset_simulation(self) -> None:
         """Reset playback to tick 0."""
         self._timer.stop()
-        self.btn_play.setText("▶ Play")
+        self._update_play_button_appearance()
         state0 = self.scheduler.reset_simulation()
         self._render_step_state(state0)
 
@@ -587,29 +640,28 @@ class CPUPage(QWidget):
         """Toggle automatic timeline playback."""
         if self._timer.isActive():
             self._timer.stop()
-            self.btn_play.setText("▶ Play")
         else:
             if self._last_result and self.scheduler.timeline.current_tick >= self._last_result.total_time:
                 self.reset_simulation()
             self._timer.start(self._tick_interval_ms)
-            self.btn_play.setText("⏸ Pause")
+        self._update_play_button_appearance()
 
     def _on_timer_tick(self) -> None:
         if not self._last_result:
             self._timer.stop()
-            self.btn_play.setText("▶ Play")
+            self._update_play_button_appearance()
             return
 
         if self.scheduler.timeline.current_tick >= self._last_result.total_time:
             self._timer.stop()
-            self.btn_play.setText("▶ Play")
+            self._update_play_button_appearance()
             return
 
         self.next_step()
 
     def _on_speed_changed(self, val: int) -> None:
         self._tick_interval_ms = val
-        self.speed_val_label.setText(f"{val}ms")
+        self.speed_val_label.setText(f"{val} ms")
         if self._timer.isActive():
             self._timer.setInterval(val)
 
