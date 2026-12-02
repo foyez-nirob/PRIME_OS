@@ -7,7 +7,7 @@ when running in non-GUI / test environments.
 from typing import Any
 
 try:
-    from PySide6.QtCore import Qt, QObject, Signal, QTimer, QSize, QRectF, QPointF, QLineF
+    from PySide6.QtCore import Qt, QObject, Signal, QTimer, QSize, QRectF, QPointF, QLineF, QEvent
     from PySide6.QtGui import QPainter, QColor, QPen, QBrush, QFont, QIcon, QPixmap, QPainterPath, QFontDatabase
     from PySide6.QtWidgets import (
         QApplication, QMainWindow, QWidget, QFrame, QLabel, QPushButton,
@@ -40,6 +40,10 @@ except ImportError:
         class Orientation:
             Horizontal = 1
             Vertical = 2
+
+    class QEvent:
+        class Type:
+            KeyPress = 6
 
     class QObject:
         def __init__(self, *args: Any, **kwargs: Any) -> None:

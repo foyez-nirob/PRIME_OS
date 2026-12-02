@@ -1,176 +1,162 @@
 """Command-Line Shell page for PRIME OS."""
 
-from typing import Optional
+from typing import List, Optional, Tuple
 
 from ui.qt_compat import (
-    Qt, QWidget, QVBoxLayout, QHBoxLayout, QScrollArea, QFrame,
-    QLabel, QLineEdit, QPushButton, QTextEdit, QFont, QColor,
-    QSizePolicy,
+    Qt, QEvent, QObject, QWidget, QVBoxLayout, QHBoxLayout, QScrollArea,
+    QFrame, QLabel, QLineEdit, QPushButton, QTextEdit, QSplitter,
+    QSizePolicy, QSize,
 )
 from ui.components.stat_card import StatCard
+from ui.components.telemetry_strip import TelemetryStrip
+from ui.components.icons import render_icon
+from ui.themes.theme_manager import ThemeManager, get_mono_font
 from core.shell.shell import Shell
 from core.shell.models import ShellContext
 
 
-_PRIMARY = "#4F46E5"
-_SUCCESS = "#10B981"
-_ERROR   = "#EF4444"
-_WARNING = "#F59E0B"
-_SURFACE = "#1E293B"
-_TEXT    = "#F8FAFC"
-
-
 class ShellPage(QWidget):
-    """Interactive terminal emulator page for PRIME OS Command-Line Shell."""
+    """Interactive terminal emulator page (Integrated Console Workbench)."""
+
+    QUICK_COMMANDS: List[Tuple[str, List[Tuple[str, str]]]] = [
+        ("General", [
+            ("help", "help"),
+            ("history", "history"),
+            ("clear", "clear"),
+        ]),
+        ("Process", [
+            ("ps", "ps"),
+            ("run --name task --burst 5", "run --name task --burst 5"),
+        ]),
+        ("Filesystem", [
+            ("pwd", "pwd"),
+            ("ls", "ls"),
+            ("cat /home/user/welcome.txt", "cat /home/user/welcome.txt"),
+        ]),
+        ("Subsystems", [
+            ("whoami", "whoami"),
+            ("memory", "memory"),
+            ("disk LOOK", "disk LOOK"),
+            ("deadlock", "deadlock"),
+            ("security", "security"),
+        ]),
+    ]
 
     def __init__(self, context: ShellContext, parent: Optional[QWidget] = None) -> None:
         super().__init__(parent)
         self.shell = Shell(context)
         self._cmd_count: int = 0
         self._last_exit_code: int = 0
+        self._history_cursor: int = 0
+        self._draft_input: str = ""
+        self._entries: List[Tuple[str, str]] = []  # (kind, text)
+        self._theme_mgr = ThemeManager.get_instance()
+
         self._setup_ui()
+        self._theme_mgr.theme_changed.connect(self._on_theme_changed)
         self._print_banner()
 
-    # ------------------------------------------------------------------ #
-    #  UI Construction                                                      #
-    # ------------------------------------------------------------------ #
+    def _on_theme_changed(self, *_args: object) -> None:
+        self._sync_theme_icons()
+        self._rerender_entries()
 
     def _setup_ui(self) -> None:
-        """Build scrollable page layout."""
         outer = QVBoxLayout(self)
         outer.setContentsMargins(0, 0, 0, 0)
         outer.setSpacing(0)
 
         scroll = QScrollArea(self)
         scroll.setWidgetResizable(True)
-        scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
-        scroll.setVerticalScrollBarPolicy(Qt.ScrollBarAsNeeded)
-        scroll.setFrameShape(QFrame.NoFrame)
+        scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        scroll.setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAsNeeded)
+        scroll.setFrameShape(QFrame.Shape.NoFrame if hasattr(QFrame, "Shape") else 0)
 
         content = QWidget()
-        content.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Preferred)
+        content.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.MinimumExpanding)
         scroll.setWidget(content)
         outer.addWidget(scroll)
 
         layout = QVBoxLayout(content)
-        layout.setContentsMargins(24, 24, 24, 24)
-        layout.setSpacing(20)
+        layout.setContentsMargins(20, 18, 20, 20)
+        layout.setSpacing(14)
 
-        # Section 1 — Stat Cards
         layout.addWidget(self._build_stat_cards())
 
-        # Section 2 — Terminal
-        layout.addWidget(self._build_terminal_card())
+        splitter = QSplitter(Qt.Orientation.Horizontal)
+        splitter.setChildrenCollapsible(False)
+        splitter.addWidget(self._build_terminal_card())
+        splitter.addWidget(self._build_reference_card())
+        splitter.setStretchFactor(0, 72)
+        splitter.setStretchFactor(1, 28)
 
-        # Section 3 — Help reference
-        layout.addWidget(self._build_reference_card())
-
-        layout.addStretch()
-
-    def _card_frame(self) -> QFrame:
-        """Create a styled card frame."""
-        frame = QFrame()
-        frame.setObjectName("card_frame")
-        frame.setStyleSheet(
-            "QFrame#card_frame {"
-            "  background: #1E293B;"
-            "  border: 1px solid #334155;"
-            "  border-radius: 8px;"
-            "}"
-        )
-        return frame
+        layout.addWidget(splitter, stretch=1)
+        self._sync_theme_icons()
 
     def _build_stat_cards(self) -> QWidget:
-        container = QWidget()
-        row = QHBoxLayout(container)
-        row.setContentsMargins(0, 0, 0, 0)
-        row.setSpacing(16)
+        self._stat_user = StatCard("Session User", "student1", "Active UID")
+        self._stat_cmds = StatCard("Commands Run", "0", "Dispatched")
+        self._stat_exit = StatCard("Exit Code", "0", "Last status")
+        self._stat_cwd = StatCard("Working Dir", "/", "VFS CWD")
 
-        self._stat_user   = StatCard("Session User",   "student1")
-        self._stat_cmds   = StatCard("Commands Run",   "0")
-        self._stat_exit   = StatCard("Last Exit Code", "0")
-        self._stat_cwd    = StatCard("Working Dir",    "/")
-
-        for card in (self._stat_user, self._stat_cmds, self._stat_exit, self._stat_cwd):
-            row.addWidget(card)
-
-        return container
+        return TelemetryStrip([
+            self._stat_user,
+            self._stat_cmds,
+            self._stat_exit,
+            self._stat_cwd,
+        ])
 
     def _build_terminal_card(self) -> QFrame:
-        card = self._card_frame()
+        card = QFrame()
+        card.setProperty("class", "content_card")
+        card.setMinimumWidth(420)
         layout = QVBoxLayout(card)
-        layout.setContentsMargins(16, 16, 16, 16)
-        layout.setSpacing(12)
+        layout.setContentsMargins(16, 14, 16, 14)
+        layout.setSpacing(10)
 
-        # Title
-        title = QLabel("🖥  Terminal")
-        title.setStyleSheet("color: #F8FAFC; font-size: 14px; font-weight: bold;")
-        layout.addWidget(title)
+        top_row = QHBoxLayout()
+        title = QLabel("Interactive Console")
+        title.setProperty("class", "section_title")
+        top_row.addWidget(title)
+        top_row.addStretch()
 
-        # Terminal output
+        hint = QLabel("User-space simulated kernel CLI")
+        hint.setProperty("class", "muted_text")
+        top_row.addWidget(hint)
+        layout.addLayout(top_row)
+
         self.terminal_output = QTextEdit()
+        self.terminal_output.setObjectName("terminal_output")
         self.terminal_output.setReadOnly(True)
-        self.terminal_output.setMinimumHeight(400)
-        self.terminal_output.setFont(QFont("Courier New", 10))
-        self.terminal_output.setStyleSheet(
-            "QTextEdit {"
-            "  background-color: #0F172A;"
-            "  color: #E2E8F0;"
-            "  border: 1px solid #334155;"
-            "  border-radius: 4px;"
-            "  padding: 8px;"
-            "  selection-background-color: #4F46E5;"
-            "}"
-        )
-        layout.addWidget(self.terminal_output)
+        self.terminal_output.setMinimumHeight(380)
+        self.terminal_output.setFont(get_mono_font(12))
+        self.terminal_output.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Expanding)
+        layout.addWidget(self.terminal_output, stretch=1)
 
-        # Input row
         input_row = QHBoxLayout()
         input_row.setSpacing(8)
 
         self._prompt_label = QLabel(self._prompt_text())
-        self._prompt_label.setFont(QFont("Courier New", 10))
-        self._prompt_label.setStyleSheet("color: #10B981; font-weight: bold;")
+        self._prompt_label.setFont(get_mono_font(11, bold=True))
+        self._prompt_label.setProperty("class", "mono_label")
         input_row.addWidget(self._prompt_label)
 
         self.cmd_input = QLineEdit()
-        self.cmd_input.setFont(QFont("Courier New", 10))
-        self.cmd_input.setPlaceholderText("Enter command…")
-        self.cmd_input.setStyleSheet(
-            "QLineEdit {"
-            "  background-color: #1E293B;"
-            "  color: #F8FAFC;"
-            "  border: 1px solid #4F46E5;"
-            "  border-radius: 4px;"
-            "  padding: 6px 8px;"
-            "}"
-            "QLineEdit:focus { border-color: #818CF8; }"
-        )
+        self.cmd_input.setObjectName("terminal_input")
+        self.cmd_input.setFont(get_mono_font(12))
+        self.cmd_input.setPlaceholderText("Enter command (type 'help' or press Up/Down for history)...")
         self.cmd_input.returnPressed.connect(self._on_execute)
+        if hasattr(self.cmd_input, "installEventFilter"):
+            self.cmd_input.installEventFilter(self)
         input_row.addWidget(self.cmd_input, stretch=1)
 
-        exec_btn = QPushButton("Execute")
-        exec_btn.setFixedWidth(90)
-        exec_btn.setStyleSheet(
-            "QPushButton {"
-            "  background: #4F46E5; color: white; border: none;"
-            "  border-radius: 4px; padding: 6px 12px; font-weight: bold;"
-            "}"
-            "QPushButton:hover { background: #6366F1; }"
-            "QPushButton:pressed { background: #4338CA; }"
-        )
-        exec_btn.clicked.connect(self._on_execute)
-        input_row.addWidget(exec_btn)
+        self.exec_btn = QPushButton("Execute")
+        self.exec_btn.setProperty("class", "btn_primary")
+        self.exec_btn.setIconSize(QSize(14, 14))
+        self.exec_btn.clicked.connect(self._on_execute)
+        input_row.addWidget(self.exec_btn)
 
         clear_btn = QPushButton("Clear")
-        clear_btn.setFixedWidth(70)
-        clear_btn.setStyleSheet(
-            "QPushButton {"
-            "  background: #334155; color: #CBD5E1; border: none;"
-            "  border-radius: 4px; padding: 6px 12px;"
-            "}"
-            "QPushButton:hover { background: #475569; }"
-        )
+        clear_btn.setProperty("class", "btn_secondary")
         clear_btn.clicked.connect(self._on_clear)
         input_row.addWidget(clear_btn)
 
@@ -178,49 +164,96 @@ class ShellPage(QWidget):
         return card
 
     def _build_reference_card(self) -> QFrame:
-        """Quick-reference command table card."""
-        card = self._card_frame()
+        card = QFrame()
+        card.setProperty("class", "content_card")
+        card.setMinimumWidth(210)
         layout = QVBoxLayout(card)
-        layout.setContentsMargins(16, 16, 16, 16)
-        layout.setSpacing(8)
+        layout.setContentsMargins(14, 14, 14, 14)
+        layout.setSpacing(10)
 
-        title = QLabel("📋  Quick Reference")
-        title.setStyleSheet("color: #F8FAFC; font-size: 14px; font-weight: bold;")
+        title = QLabel("Quick Reference")
+        title.setProperty("class", "section_title")
         layout.addWidget(title)
 
-        ref_text = (
-            "General:   help [cmd]  |  clear  |  history  |  exit\n"
-            "Process:   ps  |  run --name &lt;n&gt; --burst &lt;b&gt; [--arrival &lt;a&gt;] [--priority &lt;p&gt;]  |  kill &lt;pid&gt;\n"
-            "Filesystem: pwd  |  ls [path]  |  cd &lt;path&gt;  |  mkdir &lt;path&gt;  |  touch &lt;path&gt;  "
-            "|  cat &lt;path&gt;  |  write &lt;path&gt; &lt;text&gt;  |  rm [-r] &lt;path&gt;\n"
-            "Subsystems: whoami  |  security  |  memory  |  disk [algo]  |  deadlock"
-        )
-        ref_label = QLabel(ref_text)
-        ref_label.setFont(QFont("Courier New", 9))
-        ref_label.setStyleSheet("color: #94A3B8;")
-        ref_label.setWordWrap(True)
-        layout.addWidget(ref_label)
+        sub = QLabel("Click a template below to insert it into the console.")
+        sub.setProperty("class", "muted_text")
+        sub.setWordWrap(True)
+        layout.addWidget(sub)
+
+        for group_name, commands in self.QUICK_COMMANDS:
+            grp_lbl = QLabel(group_name)
+            grp_lbl.setProperty("class", "field_label")
+            layout.addWidget(grp_lbl)
+
+            for display, cmd in commands:
+                btn = QPushButton(display)
+                btn.setProperty("class", "btn_action")
+                btn.setFont(get_mono_font(10))
+                btn.setCursor(Qt.CursorShape.PointingHandCursor)
+                btn.clicked.connect(lambda _c=False, text=cmd: self._insert_template(text))
+                layout.addWidget(btn)
+
+        layout.addStretch()
+
+        kbd_hint = QLabel("History: Up / Down arrows cycle previously executed commands.")
+        kbd_hint.setProperty("class", "muted_text")
+        kbd_hint.setWordWrap(True)
+        layout.addWidget(kbd_hint)
 
         return card
 
-    # ------------------------------------------------------------------ #
-    #  Terminal Logic                                                       #
-    # ------------------------------------------------------------------ #
+    def _sync_theme_icons(self, *_args: object) -> None:
+        t = self._theme_mgr.tokens
+        self.exec_btn.setIcon(render_icon("shell", t["surface"], 14))
+
+    def _insert_template(self, command_text: str) -> None:
+        self.cmd_input.setText(command_text)
+        if hasattr(self.cmd_input, "setFocus"):
+            self.cmd_input.setFocus()
+
+    def eventFilter(self, obj: QObject, event: QEvent) -> bool:
+        """Handle Up/Down arrow key history cycling inside cmd_input."""
+        if obj is self.cmd_input and hasattr(event, "type") and event.type() == QEvent.Type.KeyPress:
+            key = event.key() if hasattr(event, "key") else None
+            key_up = getattr(Qt.Key, "Key_Up", None) if hasattr(Qt, "Key") else None
+            key_down = getattr(Qt.Key, "Key_Down", None) if hasattr(Qt, "Key") else None
+            history = self.shell.history
+
+            if key is not None and key == key_up and history:
+                if self._history_cursor >= len(history):
+                    self._draft_input = self.cmd_input.text()
+                self._history_cursor = max(0, self._history_cursor - 1)
+                self.cmd_input.setText(history[self._history_cursor])
+                return True
+
+            if key is not None and key == key_down and history:
+                if self._history_cursor < len(history) - 1:
+                    self._history_cursor += 1
+                    self.cmd_input.setText(history[self._history_cursor])
+                else:
+                    self._history_cursor = len(history)
+                    self.cmd_input.setText(self._draft_input)
+                return True
+
+        return super().eventFilter(obj, event)
 
     def _prompt_text(self) -> str:
         return self.shell.prompt
 
-    def _print_banner(self) -> None:
-        banner = (
-            "╔══════════════════════════════════════════════════════╗\n"
-            "║         PRIME OS — Command-Line Shell v1.0           ║\n"
-            "║  Type 'help' for available commands.                  ║\n"
-            "╚══════════════════════════════════════════════════════╝\n"
-        )
-        self._append_terminal(banner, color="#6366F1")
+    def _color_for_kind(self, kind: str) -> str:
+        t = self._theme_mgr.tokens
+        if kind == "banner":
+            return t["accent"]
+        if kind == "prompt":
+            return t["accent"]
+        if kind == "warn":
+            return t["warning"]
+        if kind == "error":
+            return t["error"]
+        return t["text_primary"]
 
-    def _append_terminal(self, text: str, color: str = "#E2E8F0") -> None:
-        """Append coloured text to the terminal output."""
+    def _append_html_line(self, kind: str, text: str) -> None:
+        color = self._color_for_kind(kind)
         escaped = (
             text.replace("&", "&amp;")
                 .replace("<", "&lt;")
@@ -228,20 +261,39 @@ class ShellPage(QWidget):
                 .replace("\n", "<br>")
                 .replace(" ", "&nbsp;")
         )
-        html = f'<span style="color:{color}; font-family: Courier New, monospace;">{escaped}</span>'
+        html = f'<span style="color:{color}; font-family: JetBrains Mono, Menlo, monospace;">{escaped}</span>'
         self.terminal_output.append(html)
-        # Scroll to bottom
         sb = self.terminal_output.verticalScrollBar()
         sb.setValue(sb.maximum())
 
+    def _append_terminal(self, text: str, kind: str = "output") -> None:
+        """Record and render styled text into the terminal output."""
+        self._entries.append((kind, text))
+        self._append_html_line(kind, text)
+
+    def _rerender_entries(self) -> None:
+        """Re-render buffered console lines using current Light/Dark ink tokens."""
+        snapshot = list(self._entries)
+        self.terminal_output.clear()
+        for kind, text in snapshot:
+            self._append_html_line(kind, text)
+
+    def _print_banner(self) -> None:
+        banner = (
+            "+------------------------------------------------------+\n"
+            "|         PRIME OS — Command-Line Shell v1.0           |\n"
+            "|  Type 'help' for available commands.                 |\n"
+            "+------------------------------------------------------+\n"
+        )
+        self._append_terminal(banner, kind="banner")
+
     def _on_execute(self) -> None:
-        """Read input, execute command, display result."""
         raw = self.cmd_input.text().strip()
         self.cmd_input.clear()
+        self._draft_input = ""
 
-        # Print prompt + command
         prompt = self._prompt_text()
-        self._append_terminal(f"{prompt}{raw}", color="#10B981")
+        self._append_terminal(f"{prompt}{raw}", kind="prompt")
 
         if not raw:
             self._prompt_label.setText(self._prompt_text())
@@ -249,21 +301,21 @@ class ShellPage(QWidget):
 
         self._cmd_count += 1
         result = self.shell.execute(raw)
+        self._history_cursor = len(self.shell.history)
 
         if result.clear_requested:
             self._on_clear()
             self._last_exit_code = 0
         elif result.exit_requested:
-            self._append_terminal(result.output, color="#F59E0B")
-            self.terminal_output.append("")
+            self._append_terminal(result.output, kind="warn")
+            self._append_terminal("", kind="output")
             self._last_exit_code = 0
             self._print_banner()
         else:
             if result.output:
-                col = "#E2E8F0" if result.success else "#FCA5A5"
-                self._append_terminal(result.output, color=col)
+                self._append_terminal(result.output, kind="output" if result.success else "error")
             if result.error:
-                self._append_terminal(f"Error: {result.error}", color=_ERROR)
+                self._append_terminal(f"Error: {result.error}", kind="error")
             self._last_exit_code = 0 if result.success else 1
 
         self._prompt_label.setText(self._prompt_text())
@@ -271,13 +323,13 @@ class ShellPage(QWidget):
 
     def _on_clear(self) -> None:
         """Clear terminal output and re-print banner."""
+        self._entries.clear()
         self.terminal_output.clear()
         self._print_banner()
 
     def _update_stat_cards(self) -> None:
-        """Refresh all stat cards with latest context values."""
         user = self.shell.context.security_manager.current_username
-        cwd  = self.shell.context.file_system.pwd()
+        cwd = self.shell.context.file_system.pwd()
 
         self._stat_user.set_value(user)
         self._stat_cmds.set_value(str(self._cmd_count))
