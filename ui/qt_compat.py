@@ -7,15 +7,15 @@ when running in non-GUI / test environments.
 from typing import Any
 
 try:
-    from PySide6.QtCore import Qt, QObject, Signal, QTimer
-    from PySide6.QtGui import QPainter, QColor, QPen, QBrush, QFont
+    from PySide6.QtCore import Qt, QObject, Signal, QTimer, QSize, QRectF, QPointF, QLineF
+    from PySide6.QtGui import QPainter, QColor, QPen, QBrush, QFont, QIcon, QPixmap, QPainterPath, QFontDatabase
     from PySide6.QtWidgets import (
         QApplication, QMainWindow, QWidget, QFrame, QLabel, QPushButton,
         QToolButton, QHBoxLayout, QVBoxLayout, QGridLayout, QStackedWidget,
         QScrollArea, QSizePolicy, QTableWidget, QTableWidgetItem, QHeaderView,
         QDialog, QLineEdit, QSpinBox, QFormLayout, QMessageBox, QAbstractItemView,
         QComboBox, QSlider, QTreeWidget, QTreeWidgetItem, QTextEdit, QSplitter,
-        QInputDialog, QCheckBox
+        QInputDialog, QCheckBox, QTabWidget
     )
     PYSIDE_AVAILABLE = True
 except ImportError:
@@ -337,3 +337,42 @@ except ImportError:
 
     class QFormLayout(QHBoxLayout):
         def addRow(self, label: Any, field: Any) -> None: pass
+
+    class QSize:
+        def __init__(self, w: int = 16, h: int = 16) -> None: pass
+
+    class QRectF:
+        def __init__(self, *args: Any) -> None: pass
+
+    class QPointF:
+        def __init__(self, *args: Any) -> None: pass
+
+    class QLineF:
+        def __init__(self, *args: Any) -> None: pass
+
+    class QIcon:
+        def __init__(self, *args: Any) -> None: pass
+
+    class QPixmap:
+        def __init__(self, *args: Any) -> None: pass
+        def fill(self, *args: Any) -> None: pass
+
+    class QPainterPath:
+        def __init__(self, *args: Any) -> None: pass
+        def moveTo(self, *args: Any) -> None: pass
+        def lineTo(self, *args: Any) -> None: pass
+        def addRoundedRect(self, *args: Any) -> None: pass
+        def addEllipse(self, *args: Any) -> None: pass
+
+    class QFontDatabase:
+        @classmethod
+        def addApplicationFont(cls, path: str) -> int: return -1
+        @classmethod
+        def applicationFontFamilies(cls, font_id: int) -> list: return []
+
+    class QTabWidget(QWidget):
+        currentChanged = Signal(int)
+        def addTab(self, widget: Any, label: str) -> int: return 0
+        def setCurrentIndex(self, index: int) -> None: pass
+        def currentIndex(self) -> int: return 0
+        def setDocumentMode(self, dm: bool) -> None: pass

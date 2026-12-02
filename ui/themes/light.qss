@@ -1,223 +1,706 @@
 /* ==========================================================================
-   PRIME OS — Light Theme Stylesheet (QSS)
-   Approved Color Palette:
-     - Main Canvas:               #F8FAFC
-     - Elevated Surfaces:         #FFFFFF
-     - Secondary Surfaces:        #F1F5F9
-     - Primary Text:              #0F172A
-     - Secondary Text:            #475569
-     - Borders / Dividers:        #E2E8F0
-     - Primary Accent:            #4F46E5
-     - Hover / Pressed Accent:    #4338CA
-     - Progress / Focus:          #0EA5E9
-     - Success:                   #10B981
-     - Warning:                   #F59E0B
-     - Error:                     #EF4444
+   PRIME OS — Warm Mineral Light Theme (Technical Editorial Minimalism)
+   Palette Tokens:
+     - Canvas:             #F6F5F1
+     - Primary Surface:    #FCFCFA
+     - Elevated Surface:   #FFFFFF
+     - Subtle Surface:     #EEECE6
+     - Sidebar Rail:       #EBE9E2
+     - Primary Text:       #181A1B
+     - Secondary Text:     #555956
+     - Muted Text:         #848883
+     - Hairline Border:    #DFDDD4
+     - Strong Border:      #C8C5BA
+     - Primary Accent:     #1B6B63  (Deep Mineral Jade)
+     - Accent Hover:       #14544D
+     - Accent Subtle:      #E4F0EE
+     - Focus Ring:         #2A8C82
+     - Success:            #237A57
+     - Warning:            #B57214
+     - Error:              #B83B3B
    ========================================================================== */
 
-/* --- Global Application Reset & Typography --- */
 QWidget {
-    font-family: "Inter", "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
-    font-size: 13px;
-    color: #0F172A;
+    font-family: "IBM Plex Sans", "Avenir Next", "Helvetica Neue";
+    font-size: 12.5px;
+    color: #181A1B;
     background-color: transparent;
-    selection-background-color: #4F46E5;
-    selection-color: #FFFFFF;
+    selection-background-color: #1B6B63;
+    selection-color: #FCFCFA;
 }
 
-/* --- Main Window Canvas --- */
-QMainWindow {
-    background-color: #F8FAFC;
+QMainWindow, #central_widget {
+    background-color: #F6F5F1;
 }
 
-#central_widget {
-    background-color: #F8FAFC;
-}
-
-/* --- Sidebar Styling (220px fixed) --- */
+/* --- Sidebar Rail (212px fixed) --- */
 #sidebar_frame {
-    background-color: #F1F5F9;
-    border-right: 1px solid #E2E8F0;
-    min-width: 220px;
-    max-width: 220px;
+    background-color: #EBE9E2;
+    border-right: 1px solid #DFDDD4;
+    min-width: 212px;
+    max-width: 212px;
 }
 
 #sidebar_brand_title {
-    font-size: 16px;
+    font-size: 15px;
     font-weight: 700;
-    color: #0F172A;
-    letter-spacing: 0.5px;
+    color: #181A1B;
+    letter-spacing: -0.2px;
+}
+
+#sidebar_version_pill {
+    font-family: "JetBrains Mono", "Menlo";
+    font-size: 10px;
+    font-weight: 600;
+    color: #555956;
+    background-color: #DFDDD4;
+    border-radius: 4px;
+    padding: 1px 6px;
 }
 
 #sidebar_brand_subtitle {
     font-size: 11px;
     font-weight: 500;
-    color: #475569;
-    letter-spacing: 0.2px;
+    color: #555956;
+}
+
+#sidebar_divider {
+    background-color: #DFDDD4;
+    border: none;
+    min-height: 1px;
+    max-height: 1px;
 }
 
 /* --- Navigation Items --- */
 QToolButton.nav_item {
     background-color: transparent;
-    color: #475569;
-    font-size: 13px;
+    color: #555956;
+    font-size: 12.5px;
     font-weight: 500;
     text-align: left;
-    padding: 9px 12px;
-    border-radius: 8px;
+    padding: 7px 10px 7px 11px;
+    border-radius: 6px;
     border: none;
-    margin: 1px 6px;
+    border-left: 3px solid transparent;
+    margin: 1px 2px;
 }
 
 QToolButton.nav_item:hover {
-    background-color: #E2E8F0;
-    color: #0F172A;
+    background-color: #E2DFD6;
+    color: #181A1B;
 }
 
 QToolButton.nav_item[active="true"] {
-    background-color: #4F46E5;
-    color: #FFFFFF;
+    background-color: #FCFCFA;
+    color: #181A1B;
     font-weight: 600;
+    border: 1px solid #DFDDD4;
+    border-left: 3px solid #1B6B63;
 }
 
 QToolButton.nav_item[active="true"]:hover {
-    background-color: #4338CA;
-    color: #FFFFFF;
+    background-color: #FFFFFF;
 }
 
-/* --- Top Header Area --- */
+#sidebar_footer {
+    background-color: #E4E1D8;
+    border: 1px solid #D8D5CA;
+    border-radius: 6px;
+    padding: 8px 10px;
+}
+
+#sidebar_footer_title {
+    font-family: "JetBrains Mono", "Menlo";
+    font-size: 10px;
+    font-weight: 600;
+    color: #1B6B63;
+    letter-spacing: 0.4px;
+}
+
+#sidebar_footer_sub {
+    font-family: "JetBrains Mono", "Menlo";
+    font-size: 10.5px;
+    color: #555956;
+}
+
+/* --- Top Header Bar (48px) --- */
 #header_frame {
-    background-color: #FFFFFF;
-    border-bottom: 1px solid #E2E8F0;
-    min-height: 56px;
-    max-height: 56px;
-    padding: 0px 24px;
+    background-color: #FCFCFA;
+    border-bottom: 1px solid #DFDDD4;
+    min-height: 48px;
+    max-height: 48px;
 }
 
 #header_title {
-    font-size: 16px;
-    font-weight: 700;
-    color: #0F172A;
+    font-size: 14.5px;
+    font-weight: 600;
+    color: #181A1B;
+    letter-spacing: -0.2px;
 }
 
 #header_description {
-    font-size: 12px;
-    color: #475569;
+    font-size: 11.5px;
+    color: #555956;
 }
 
 #status_badge {
-    background-color: #F1F5F9;
-    color: #475569;
-    font-size: 11px;
+    background-color: #EEECE6;
+    color: #555956;
+    font-family: "JetBrains Mono", "Menlo";
+    font-size: 10.5px;
     font-weight: 600;
-    padding: 4px 10px;
+    padding: 3px 9px;
+    border-radius: 4px;
+    border: 1px solid #DFDDD4;
+}
+
+QPushButton#theme_toggle_btn {
+    background-color: #EEECE6;
+    color: #181A1B;
+    border: 1px solid #DFDDD4;
     border-radius: 6px;
-    border: 1px solid #E2E8F0;
+    padding: 5px 10px;
+    font-size: 11.5px;
+    font-weight: 600;
 }
 
-/* --- Elevated Cards --- */
-QFrame.stat_card, QFrame.content_card, QFrame.module_card {
-    background-color: #FFFFFF;
-    border: 1px solid #E2E8F0;
-    border-radius: 12px;
-    padding: 16px;
+QPushButton#theme_toggle_btn:hover {
+    background-color: #E4E1D8;
+    border-color: #C8C5BA;
 }
 
-QFrame.stat_card:hover, QFrame.module_card:hover {
-    border: 1px solid #CBD5E1;
+/* --- Surfaces, Telemetry Strips & Workbenches --- */
+QFrame.content_card, QFrame.card, QFrame.module_card {
+    background-color: #FCFCFA;
+    border: 1px solid #DFDDD4;
+    border-radius: 6px;
+}
+
+QFrame.telemetry_strip {
+    background-color: #FCFCFA;
+    border: 1px solid #DFDDD4;
+    border-radius: 6px;
+}
+
+QFrame.stat_card {
+    background-color: #FCFCFA;
+    border: 1px solid #DFDDD4;
+    border-radius: 6px;
+    padding: 10px 14px;
+}
+
+QFrame.telemetry_strip QFrame.stat_card {
+    background-color: transparent;
+    border: none;
+    border-right: 1px solid #DFDDD4;
+    border-radius: 0px;
+    padding: 10px 14px;
+}
+
+QFrame.telemetry_strip QFrame.stat_card[last="true"] {
+    border-right: none;
+}
+
+QFrame.inset_well {
+    background-color: #EEECE6;
+    border: 1px solid #DFDDD4;
+    border-radius: 6px;
+}
+
+QFrame.accent_callout {
+    background-color: #EEECE6;
+    border: 1px solid #DFDDD4;
+    border-left: 3px solid #1B6B63;
+    border-radius: 4px;
+}
+
+QFrame.hairline_v {
+    background-color: #DFDDD4;
+    border: none;
+    min-width: 1px;
+    max-width: 1px;
+}
+
+QFrame.hairline_h {
+    background-color: #DFDDD4;
+    border: none;
+    min-height: 1px;
+    max-height: 1px;
 }
 
 #card_title {
-    font-size: 12px;
+    font-size: 10.5px;
     font-weight: 600;
-    color: #475569;
+    color: #555956;
     text-transform: uppercase;
-    letter-spacing: 0.5px;
+    letter-spacing: 0.6px;
 }
 
 #card_value {
-    font-size: 24px;
-    font-weight: 700;
-    color: #0F172A;
-    margin-top: 4px;
+    font-family: "JetBrains Mono", "Menlo";
+    font-size: 18px;
+    font-weight: 600;
+    color: #181A1B;
+    margin-top: 2px;
 }
 
 #card_subtitle {
     font-size: 11px;
-    color: #475569;
-    margin-top: 2px;
+    color: #848883;
+    margin-top: 1px;
+}
+
+/* --- Typography Hierarchy Helpers --- */
+#page_heading {
+    font-size: 18px;
+    font-weight: 600;
+    color: #181A1B;
+    letter-spacing: -0.35px;
+}
+
+#page_subheading {
+    font-size: 12.5px;
+    color: #555956;
+}
+
+QLabel.section_title {
+    font-size: 13px;
+    font-weight: 600;
+    color: #181A1B;
+    letter-spacing: -0.1px;
+}
+
+QLabel.field_label {
+    font-size: 11px;
+    font-weight: 600;
+    color: #555956;
+    text-transform: uppercase;
+    letter-spacing: 0.4px;
+}
+
+QLabel.muted_text {
+    font-size: 12px;
+    color: #555956;
+}
+
+QLabel.mono_label, QLabel.mono_well {
+    font-family: "JetBrains Mono", "Menlo";
+    font-size: 12px;
+    color: #181A1B;
+}
+
+QLabel.mono_well {
+    background-color: #EEECE6;
+    border: 1px solid #DFDDD4;
+    border-radius: 5px;
+    padding: 6px 10px;
+}
+
+QLabel.empty_state {
+    font-size: 12.5px;
+    color: #848883;
+    background-color: #EEECE6;
+    border: 1px dashed #C8C5BA;
+    border-radius: 6px;
+    padding: 28px;
 }
 
 /* --- Buttons --- */
 QPushButton.btn_primary {
-    background-color: #4F46E5;
-    color: #FFFFFF;
-    font-size: 13px;
+    background-color: #1B6B63;
+    color: #FCFCFA;
+    font-size: 12.5px;
     font-weight: 600;
-    padding: 8px 16px;
-    border-radius: 10px;
-    border: none;
+    padding: 7px 14px;
+    border-radius: 6px;
+    border: 1px solid #14544D;
 }
 
 QPushButton.btn_primary:hover {
-    background-color: #4338CA;
+    background-color: #14544D;
 }
 
 QPushButton.btn_primary:pressed {
-    background-color: #3730A3;
+    background-color: #0F403B;
+}
+
+QPushButton.btn_primary:disabled {
+    background-color: #C8C5BA;
+    border-color: #C8C5BA;
+    color: #FCFCFA;
 }
 
 QPushButton.btn_secondary {
-    background-color: #F1F5F9;
-    color: #0F172A;
-    font-size: 13px;
+    background-color: #EEECE6;
+    color: #181A1B;
+    font-size: 12.5px;
     font-weight: 600;
-    padding: 8px 16px;
-    border-radius: 10px;
-    border: 1px solid #E2E8F0;
+    padding: 7px 13px;
+    border-radius: 6px;
+    border: 1px solid #DFDDD4;
 }
 
 QPushButton.btn_secondary:hover {
-    background-color: #E2E8F0;
-    color: #0F172A;
+    background-color: #E4E1D8;
+    border-color: #C8C5BA;
 }
 
 QPushButton.btn_secondary:pressed {
-    background-color: #CBD5E1;
+    background-color: #D8D4C9;
 }
 
-/* --- Theme Toggle Button --- */
-QPushButton#theme_toggle_btn {
-    background-color: #F1F5F9;
-    color: #0F172A;
-    border: 1px solid #E2E8F0;
-    border-radius: 8px;
+QPushButton.btn_secondary:disabled {
+    color: #848883;
+    background-color: #F6F5F1;
+}
+
+QPushButton.btn_ghost {
+    background-color: transparent;
+    color: #555956;
+    font-size: 12px;
+    font-weight: 600;
+    padding: 6px 10px;
+    border-radius: 6px;
+    border: 1px solid transparent;
+}
+
+QPushButton.btn_ghost:hover {
+    background-color: #EEECE6;
+    color: #181A1B;
+}
+
+QPushButton.btn_action {
+    background-color: #EEECE6;
+    color: #181A1B;
+    border: 1px solid #DFDDD4;
+    border-radius: 5px;
+    padding: 4px 9px;
+    font-size: 11px;
+    font-weight: 600;
+}
+
+QPushButton.btn_action:hover {
+    background-color: #E4E1D8;
+    border-color: #C8C5BA;
+}
+
+QPushButton.btn_action_primary {
+    background-color: #1B6B63;
+    color: #FCFCFA;
+    border: 1px solid #14544D;
+    border-radius: 5px;
+    padding: 4px 9px;
+    font-size: 11px;
+    font-weight: 600;
+}
+
+QPushButton.btn_action_primary:hover {
+    background-color: #14544D;
+}
+
+QPushButton.btn_danger {
+    background-color: #F9EBEB;
+    color: #B83B3B;
+    border: 1px solid #E5BDBD;
+    border-radius: 5px;
+    padding: 5px 10px;
+    font-size: 11.5px;
+    font-weight: 600;
+}
+
+QPushButton.btn_danger:hover {
+    background-color: #F2D8D8;
+    color: #8F2424;
+}
+
+/* --- Segmented Control Buttons --- */
+QPushButton.seg_btn {
+    background-color: #EEECE6;
+    color: #555956;
+    border: 1px solid #DFDDD4;
+    border-radius: 6px;
     padding: 6px 12px;
     font-size: 12px;
     font-weight: 600;
 }
 
-QPushButton#theme_toggle_btn:hover {
-    background-color: #E2E8F0;
+QPushButton.seg_btn:hover {
+    background-color: #E4E1D8;
+    color: #181A1B;
 }
 
-/* --- Scroll Bars --- */
+QPushButton.seg_btn[active="true"] {
+    background-color: #1B6B63;
+    color: #FCFCFA;
+    border-color: #14544D;
+}
+
+/* --- Semantic Status Banners & Badges --- */
+QLabel.status_banner {
+    background-color: #EEECE6;
+    color: #181A1B;
+    border: 1px solid #DFDDD4;
+    border-radius: 6px;
+    padding: 8px 12px;
+    font-size: 12px;
+    font-weight: 500;
+}
+
+QLabel.status_banner[status="safe"], QLabel.status_banner[status="success"], QLabel.status_banner[status="granted"] {
+    background-color: #E6F2EC;
+    color: #1B5E42;
+    border: 1px solid #B6DAC7;
+}
+
+QLabel.status_banner[status="warn"], QLabel.status_banner[status="warning"] {
+    background-color: #FBF2E3;
+    color: #8E560B;
+    border: 1px solid #E8CFA2;
+}
+
+QLabel.status_banner[status="err"], QLabel.status_banner[status="error"], QLabel.status_banner[status="unsafe"], QLabel.status_banner[status="denied"] {
+    background-color: #F9EBEB;
+    color: #9A2B2B;
+    border: 1px solid #E5BDBD;
+}
+
+#badge_pending, #badge_new {
+    background-color: #FBF2E3;
+    color: #995C0A;
+    font-family: "JetBrains Mono", "Menlo";
+    font-size: 10.5px;
+    font-weight: 600;
+    padding: 3px 8px;
+    border-radius: 4px;
+    border: 1px solid #E8CFA2;
+}
+
+#badge_ready {
+    background-color: #E7F0F5;
+    color: #2B5E7B;
+    font-family: "JetBrains Mono", "Menlo";
+    font-size: 10.5px;
+    font-weight: 600;
+    padding: 3px 8px;
+    border-radius: 4px;
+    border: 1px solid #C2D9E6;
+}
+
+#badge_active, #badge_running {
+    background-color: #E4F0EE;
+    color: #1B6B63;
+    font-family: "JetBrains Mono", "Menlo";
+    font-size: 10.5px;
+    font-weight: 600;
+    padding: 3px 8px;
+    border-radius: 4px;
+    border: 1px solid #B5D7D3;
+}
+
+#badge_terminated {
+    background-color: #F9EBEB;
+    color: #B83B3B;
+    font-family: "JetBrains Mono", "Menlo";
+    font-size: 10.5px;
+    font-weight: 600;
+    padding: 3px 8px;
+    border-radius: 4px;
+    border: 1px solid #E5BDBD;
+}
+
+/* --- Tables & Trees --- */
+QTableWidget, QTreeWidget {
+    background-color: #FCFCFA;
+    alternate-background-color: #F6F5F1;
+    gridline-color: #EAE8DF;
+    border: 1px solid #DFDDD4;
+    border-radius: 6px;
+    selection-background-color: #E4F0EE;
+    selection-color: #181A1B;
+    font-size: 12px;
+}
+
+QTableWidget::item, QTreeWidget::item {
+    padding: 5px 8px;
+    border-bottom: 1px solid #EEECE6;
+}
+
+QTableWidget::item:selected, QTreeWidget::item:selected {
+    background-color: #E4F0EE;
+    color: #14544D;
+    font-weight: 600;
+}
+
+QHeaderView::section {
+    background-color: #EEECE6;
+    color: #555956;
+    font-weight: 600;
+    font-size: 10.5px;
+    padding: 7px 8px;
+    border: none;
+    border-bottom: 1px solid #DFDDD4;
+    border-right: 1px solid #E5E3DA;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+}
+
+/* --- Inputs, SpinBoxes, Combos, Editors --- */
+QLineEdit, QSpinBox, QComboBox {
+    background-color: #FFFFFF;
+    color: #181A1B;
+    border: 1px solid #C8C5BA;
+    border-radius: 6px;
+    padding: 6px 10px;
+    font-size: 12.5px;
+}
+
+QLineEdit:focus, QSpinBox:focus, QComboBox:focus {
+    border: 1.5px solid #2A8C82;
+    background-color: #FFFFFF;
+}
+
+QComboBox::drop-down {
+    border: none;
+    width: 22px;
+}
+
+QComboBox QAbstractItemView {
+    background-color: #FFFFFF;
+    color: #181A1B;
+    border: 1px solid #C8C5BA;
+    selection-background-color: #E4F0EE;
+    selection-color: #14544D;
+}
+
+QTextEdit {
+    background-color: #FCFCFA;
+    color: #181A1B;
+    border: 1px solid #DFDDD4;
+    border-radius: 6px;
+    padding: 8px 10px;
+    font-family: "JetBrains Mono", "Menlo";
+    font-size: 12px;
+}
+
+QTextEdit:focus {
+    border: 1.5px solid #2A8C82;
+}
+
+QTextEdit#terminal_output {
+    background-color: #FCFCFA;
+    color: #181A1B;
+    border: 1px solid #DFDDD4;
+    border-radius: 6px;
+    padding: 12px;
+    font-family: "JetBrains Mono", "Menlo";
+    font-size: 12.5px;
+}
+
+QLineEdit#terminal_input {
+    background-color: #FFFFFF;
+    color: #181A1B;
+    border: 1px solid #C8C5BA;
+    border-radius: 6px;
+    padding: 7px 10px;
+    font-family: "JetBrains Mono", "Menlo";
+    font-size: 12.5px;
+}
+
+QLineEdit#terminal_input:focus {
+    border: 1.5px solid #1B6B63;
+}
+
+QCheckBox {
+    spacing: 6px;
+    color: #181A1B;
+}
+
+QCheckBox::indicator {
+    width: 15px;
+    height: 15px;
+    border-radius: 4px;
+    border: 1px solid #C8C5BA;
+    background-color: #FFFFFF;
+}
+
+QCheckBox::indicator:checked {
+    background-color: #1B6B63;
+    border-color: #14544D;
+}
+
+/* --- Tabs (Security Workbench) --- */
+QTabWidget::pane {
+    border: 1px solid #DFDDD4;
+    border-radius: 6px;
+    background-color: #FCFCFA;
+    top: -1px;
+}
+
+QTabBar::tab {
+    background-color: transparent;
+    color: #555956;
+    font-size: 12.5px;
+    font-weight: 600;
+    padding: 8px 16px;
+    border: none;
+    border-bottom: 2px solid transparent;
+    margin-right: 4px;
+}
+
+QTabBar::tab:hover {
+    color: #181A1B;
+}
+
+QTabBar::tab:selected {
+    color: #1B6B63;
+    border-bottom: 2px solid #1B6B63;
+}
+
+/* --- Splitters --- */
+QSplitter::handle {
+    background-color: #DFDDD4;
+}
+
+QSplitter::handle:hover {
+    background-color: #2A8C82;
+}
+
+/* --- Sliders --- */
+QSlider::groove:horizontal {
+    height: 4px;
+    background-color: #DFDDD4;
+    border-radius: 2px;
+}
+
+QSlider::handle:horizontal {
+    background-color: #1B6B63;
+    width: 14px;
+    height: 14px;
+    margin: -5px 0px;
+    border-radius: 7px;
+}
+
+/* --- Dialogs --- */
+QDialog, QMessageBox {
+    background-color: #FFFFFF;
+}
+
+/* --- Scrollbars --- */
 QScrollBar:vertical {
     border: none;
-    background-color: #F1F5F9;
+    background-color: transparent;
     width: 8px;
-    margin: 0px;
-    border-radius: 4px;
+    margin: 2px;
 }
 
 QScrollBar::handle:vertical {
-    background-color: #CBD5E1;
-    min-height: 24px;
+    background-color: #C8C5BA;
+    min-height: 28px;
     border-radius: 4px;
 }
 
 QScrollBar::handle:vertical:hover {
-    background-color: #94A3B8;
+    background-color: #848883;
 }
 
 QScrollBar::add-line:vertical, QScrollBar::sub-line:vertical {
@@ -226,196 +709,21 @@ QScrollBar::add-line:vertical, QScrollBar::sub-line:vertical {
 
 QScrollBar:horizontal {
     border: none;
-    background-color: #F1F5F9;
+    background-color: transparent;
     height: 8px;
-    margin: 0px;
-    border-radius: 4px;
+    margin: 2px;
 }
 
 QScrollBar::handle:horizontal {
-    background-color: #CBD5E1;
-    min-width: 24px;
+    background-color: #C8C5BA;
+    min-width: 28px;
     border-radius: 4px;
 }
 
 QScrollBar::handle:horizontal:hover {
-    background-color: #94A3B8;
+    background-color: #848883;
 }
 
 QScrollBar::add-line:horizontal, QScrollBar::sub-line:horizontal {
     width: 0px;
-}
-
-/* --- Content Headers & Badges --- */
-#page_heading {
-    font-size: 20px;
-    font-weight: 700;
-    color: #0F172A;
-}
-
-#page_subheading {
-    font-size: 13px;
-    color: #475569;
-}
-
-#badge_pending {
-    background-color: #FEF3C7;
-    color: #D97706;
-    font-size: 11px;
-    font-weight: 600;
-    padding: 4px 10px;
-    border-radius: 6px;
-    border: 1px solid #FDE68A;
-}
-
-#badge_active {
-    background-color: #D1FAE5;
-    color: #059669;
-    font-size: 11px;
-    font-weight: 600;
-    padding: 4px 10px;
-    border-radius: 6px;
-    border: 1px solid #A7F3D0;
-}
-
-
-/* --- Tables & Data Grids --- */
-QTableWidget {
-    background-color: #FFFFFF;
-    alternate-background-color: #F8FAFC;
-    gridline-color: #E2E8F0;
-    border: 1px solid #E2E8F0;
-    border-radius: 8px;
-    selection-background-color: #EEF2FF;
-    selection-color: #0F172A;
-    font-size: 12px;
-}
-
-QTableWidget::item {
-    padding: 6px 10px;
-    border-bottom: 1px solid #F1F5F9;
-}
-
-QTableWidget::item:selected {
-    background-color: #EEF2FF;
-    color: #4F46E5;
-    font-weight: 600;
-}
-
-QHeaderView::section {
-    background-color: #F1F5F9;
-    color: #475569;
-    font-weight: 600;
-    font-size: 11px;
-    padding: 8px 10px;
-    border: none;
-    border-bottom: 1px solid #E2E8F0;
-    text-transform: uppercase;
-    letter-spacing: 0.5px;
-}
-
-/* --- Form Inputs & Controls --- */
-QLineEdit, QSpinBox {
-    background-color: #FFFFFF;
-    color: #0F172A;
-    border: 1px solid #CBD5E1;
-    border-radius: 8px;
-    padding: 7px 10px;
-    font-size: 13px;
-}
-
-QLineEdit:focus, QSpinBox:focus {
-    border: 1px solid #4F46E5;
-    background-color: #FFFFFF;
-}
-
-/* --- Dialog Windows --- */
-QDialog {
-    background-color: #FFFFFF;
-    border-radius: 12px;
-}
-
-/* --- Process State Badges --- */
-#badge_new {
-    background-color: #FEF3C7;
-    color: #D97706;
-    font-size: 11px;
-    font-weight: 600;
-    padding: 3px 8px;
-    border-radius: 6px;
-    border: 1px solid #FDE68A;
-}
-
-#badge_ready {
-    background-color: #E0F2FE;
-    color: #0284C7;
-    font-size: 11px;
-    font-weight: 600;
-    padding: 3px 8px;
-    border-radius: 6px;
-    border: 1px solid #BAE6FD;
-}
-
-#badge_running {
-    background-color: #D1FAE5;
-    color: #059669;
-    font-size: 11px;
-    font-weight: 600;
-    padding: 3px 8px;
-    border-radius: 6px;
-    border: 1px solid #A7F3D0;
-}
-
-#badge_terminated {
-    background-color: #FEE2E2;
-    color: #DC2626;
-    font-size: 11px;
-    font-weight: 600;
-    padding: 3px 8px;
-    border-radius: 6px;
-    border: 1px solid #FECACA;
-}
-
-/* --- Action & Danger Buttons --- */
-QPushButton.btn_action {
-    background-color: #F1F5F9;
-    color: #0F172A;
-    border: 1px solid #CBD5E1;
-    border-radius: 6px;
-    padding: 4px 8px;
-    font-size: 11px;
-    font-weight: 600;
-}
-
-QPushButton.btn_action:hover {
-    background-color: #E2E8F0;
-}
-
-QPushButton.btn_action_primary {
-    background-color: #4F46E5;
-    color: #FFFFFF;
-    border: none;
-    border-radius: 6px;
-    padding: 4px 8px;
-    font-size: 11px;
-    font-weight: 600;
-}
-
-QPushButton.btn_action_primary:hover {
-    background-color: #4338CA;
-}
-
-QPushButton.btn_danger {
-    background-color: #FEE2E2;
-    color: #DC2626;
-    border: 1px solid #FECACA;
-    border-radius: 6px;
-    padding: 4px 8px;
-    font-size: 11px;
-    font-weight: 600;
-}
-
-QPushButton.btn_danger:hover {
-    background-color: #FCA5A5;
-    color: #991B1B;
 }

@@ -2,9 +2,10 @@
 
 import sys
 from typing import Optional
+from app.paths import get_resource_path
 from ui.qt_compat import QApplication, PYSIDE_AVAILABLE
 from ui.main_window import MainWindow
-from ui.themes.theme_manager import ThemeManager, ThemeMode
+from ui.themes.theme_manager import ThemeManager, ThemeMode, load_bundled_fonts
 
 
 def create_application(argv: Optional[list] = None) -> Optional[QApplication]:
@@ -25,7 +26,19 @@ def create_application(argv: Optional[list] = None) -> Optional[QApplication]:
     app.setApplicationDisplayName("PRIME OS — Interactive Operating System Simulator")
     app.setOrganizationName("PRIME")
 
-    # Initialize theme manager and apply default light theme
+    # Register bundled OFL typography (IBM Plex Sans, JetBrains Mono)
+    load_bundled_fonts()
+
+    # Set application window icon if available
+    try:
+        from PySide6.QtGui import QIcon
+        icon_path = get_resource_path("resources/icons/icon.png")
+        if icon_path.exists():
+            app.setWindowIcon(QIcon(str(icon_path)))
+    except Exception:
+        pass
+
+    # Initialize theme manager and apply Warm Mineral light theme by default
     theme_mgr = ThemeManager.get_instance()
     theme_mgr.apply_theme(app=app, mode=ThemeMode.LIGHT)
 
