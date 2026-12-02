@@ -2,27 +2,27 @@
 
 from typing import Dict, Optional
 from ui.qt_compat import (
-    Signal, Qt, QFrame, QVBoxLayout, QLabel, QScrollArea, QWidget, QHBoxLayout, QSizePolicy
+    Signal, Qt, QFrame, QVBoxLayout, QLabel, QScrollArea, QWidget, QHBoxLayout
 )
 from ui.components.navigation_item import NavigationItem
 
 
 class Sidebar(QFrame):
-    """Application left sidebar with branding, navigation items for all 10 modules, and status."""
+    """Application left sidebar rail with editorial brand lockup, 10 module links, and session footer."""
 
     page_selected = Signal(str)
 
     MODULE_ITEMS = [
-        ("dashboard", "Dashboard", "📊"),
-        ("process", "Process Management", "⚙"),
-        ("cpu", "CPU Scheduling", "⚡"),
-        ("memory", "Memory Management", "💾"),
-        ("virtual_memory", "Virtual Memory", "📄"),
-        ("deadlock", "Deadlock Avoidance", "🔒"),
-        ("file_system", "File System", "📁"),
-        ("disk", "Disk Scheduling", "💿"),
-        ("security", "Protection & Security", "🛡"),
-        ("shell", "Command-Line Shell", "💻"),
+        ("dashboard", "Dashboard", "dashboard"),
+        ("process", "Process Management", "process"),
+        ("cpu", "CPU Scheduling", "cpu"),
+        ("memory", "Memory Management", "memory"),
+        ("virtual_memory", "Virtual Memory", "vm"),
+        ("deadlock", "Deadlock Avoidance", "deadlock"),
+        ("file_system", "File System", "filesystem"),
+        ("disk", "Disk Scheduling", "disk"),
+        ("security", "Protection & Security", "security"),
+        ("shell", "Command-Line Shell", "shell"),
     ]
 
     def __init__(self, parent: Optional[QWidget] = None) -> None:
@@ -34,33 +34,39 @@ class Sidebar(QFrame):
 
     def _setup_ui(self) -> None:
         layout = QVBoxLayout(self)
-        layout.setContentsMargins(12, 16, 12, 16)
-        layout.setSpacing(12)
+        layout.setContentsMargins(10, 14, 10, 12)
+        layout.setSpacing(10)
 
-        # Brand header
         brand_container = QWidget()
         brand_layout = QVBoxLayout(brand_container)
-        brand_layout.setContentsMargins(8, 4, 8, 8)
+        brand_layout.setContentsMargins(6, 2, 6, 4)
         brand_layout.setSpacing(2)
+
+        brand_top = QHBoxLayout()
+        brand_top.setContentsMargins(0, 0, 0, 0)
+        brand_top.setSpacing(6)
 
         brand_title = QLabel("PRIME OS")
         brand_title.setObjectName("sidebar_brand_title")
+        brand_top.addWidget(brand_title)
 
-        brand_subtitle = QLabel("OS Simulator • Educational")
+        version_pill = QLabel("v1.0")
+        version_pill.setObjectName("sidebar_version_pill")
+        brand_top.addWidget(version_pill)
+        brand_top.addStretch()
+
+        brand_subtitle = QLabel("User-Space OS Simulator")
         brand_subtitle.setObjectName("sidebar_brand_subtitle")
 
-        brand_layout.addWidget(brand_title)
+        brand_layout.addLayout(brand_top)
         brand_layout.addWidget(brand_subtitle)
         layout.addWidget(brand_container)
 
-        # Divider
         divider = QFrame()
+        divider.setObjectName("sidebar_divider")
         divider.setFrameShape(QFrame.Shape.HLine)
-        divider.setFrameShadow(QFrame.Shadow.Plain)
-        divider.setStyleSheet("color: #E2E8F0; background-color: #E2E8F0; max-height: 1px;")
         layout.addWidget(divider)
 
-        # Scrollable Nav Items area
         scroll_area = QScrollArea()
         scroll_area.setWidgetResizable(True)
         scroll_area.setFrameShape(QFrame.Shape.NoFrame)
@@ -69,8 +75,8 @@ class Sidebar(QFrame):
 
         nav_container = QWidget()
         nav_layout = QVBoxLayout(nav_container)
-        nav_layout.setContentsMargins(0, 4, 0, 4)
-        nav_layout.setSpacing(4)
+        nav_layout.setContentsMargins(0, 2, 0, 2)
+        nav_layout.setSpacing(2)
 
         for item_id, label, icon in self.MODULE_ITEMS:
             item = NavigationItem(item_id=item_id, label=label, icon_symbol=icon)
@@ -82,24 +88,26 @@ class Sidebar(QFrame):
         scroll_area.setWidget(nav_container)
         layout.addWidget(scroll_area)
 
-        # Footer Status Card
         footer_card = QFrame()
-        footer_card.setObjectName("status_badge")
+        footer_card.setObjectName("sidebar_footer")
         footer_layout = QVBoxLayout(footer_card)
-        footer_layout.setContentsMargins(8, 8, 8, 8)
+        footer_layout.setContentsMargins(10, 7, 10, 7)
         footer_layout.setSpacing(2)
 
-        footer_label = QLabel("Educational Simulator")
-        footer_label.setStyleSheet("font-size: 11px; font-weight: 600;")
-        footer_sub = QLabel("Runs in user-space")
-        footer_sub.setStyleSheet("font-size: 10px; opacity: 0.8;")
+        self.footer_label = QLabel("● KERNEL: USER-SPACE")
+        self.footer_label.setObjectName("sidebar_footer_title")
+        self.footer_sub = QLabel("SESSION: student1")
+        self.footer_sub.setObjectName("sidebar_footer_sub")
 
-        footer_layout.addWidget(footer_label)
-        footer_layout.addWidget(footer_sub)
+        footer_layout.addWidget(self.footer_label)
+        footer_layout.addWidget(self.footer_sub)
         layout.addWidget(footer_card)
 
-        # Set default active
         self.set_active_page("dashboard")
+
+    def set_session_user(self, username: str) -> None:
+        """Reflect active simulated SecurityManager user in sidebar footer."""
+        self.footer_sub.setText(f"SESSION: {username}")
 
     def _on_item_clicked(self, item_id: str) -> None:
         self.set_active_page(item_id)

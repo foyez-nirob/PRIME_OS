@@ -1,12 +1,13 @@
-"""Top header component for PRIME OS."""
+"""Top utility header component for PRIME OS."""
 
 from typing import Optional
-from ui.qt_compat import Signal, Qt, QFrame, QHBoxLayout, QLabel, QPushButton, QWidget, QVBoxLayout
+from ui.qt_compat import Signal, Qt, QFrame, QHBoxLayout, QLabel, QPushButton, QWidget, QSize
+from ui.components.icons import render_icon
 from ui.themes.theme_manager import ThemeManager, ThemeMode
 
 
 class Header(QFrame):
-    """Application top header bar displaying page titles, simulation badge, and theme controls."""
+    """Minimal 48px utility bar displaying active page title, descriptor, simulation badge, and theme switcher."""
 
     theme_toggled = Signal(ThemeMode)
 
@@ -19,35 +20,30 @@ class Header(QFrame):
 
     def _setup_ui(self) -> None:
         layout = QHBoxLayout(self)
-        layout.setContentsMargins(24, 8, 24, 8)
-        layout.setSpacing(16)
-
-        # Left: Title and subtitle/breadcrumb
-        title_box = QVBoxLayout()
-        title_box.setSpacing(2)
-        title_box.setContentsMargins(0, 0, 0, 0)
+        layout.setContentsMargins(20, 6, 20, 6)
+        layout.setSpacing(10)
 
         self.title_label = QLabel("System Dashboard")
         self.title_label.setObjectName("header_title")
+        layout.addWidget(self.title_label)
 
-        self.desc_label = QLabel("PRIME OS • Educational Operating System Simulator")
+        sep = QLabel("·")
+        sep.setProperty("class", "muted_text")
+        layout.addWidget(sep)
+
+        self.desc_label = QLabel("PRIME OS — User-Space Operating System Simulator")
         self.desc_label.setObjectName("header_description")
+        layout.addWidget(self.desc_label, stretch=1)
 
-        title_box.addWidget(self.title_label)
-        title_box.addWidget(self.desc_label)
-        layout.addLayout(title_box)
-
-        layout.addStretch()
-
-        # Right: Simulated Mode Badge
-        self.status_badge = QLabel("Simulation Mode: Active")
+        self.status_badge = QLabel("SIMULATED")
         self.status_badge.setObjectName("status_badge")
         layout.addWidget(self.status_badge)
 
-        # Right: Theme toggle button
         self.theme_btn = QPushButton()
         self.theme_btn.setObjectName("theme_toggle_btn")
         self.theme_btn.setCursor(Qt.CursorShape.PointingHandCursor)
+        if hasattr(self.theme_btn, "setIconSize"):
+            self.theme_btn.setIconSize(QSize(14, 14))
         self._update_theme_btn_text(self._theme_mgr.current_mode)
         self.theme_btn.clicked.connect(self._on_toggle_theme)
         layout.addWidget(self.theme_btn)
@@ -65,7 +61,12 @@ class Header(QFrame):
         self._update_theme_btn_text(mode)
 
     def _update_theme_btn_text(self, mode: ThemeMode) -> None:
+        icon_col = self._theme_mgr.tokens["text_primary"]
         if mode == ThemeMode.DARK:
-            self.theme_btn.setText("☀  Light Mode")
+            self.theme_btn.setText(" Light")
+            if hasattr(self.theme_btn, "setIcon"):
+                self.theme_btn.setIcon(render_icon("sun", color=icon_col, size=14))
         else:
-            self.theme_btn.setText("🌙  Dark Mode")
+            self.theme_btn.setText(" Dark")
+            if hasattr(self.theme_btn, "setIcon"):
+                self.theme_btn.setIcon(render_icon("moon", color=icon_col, size=14))

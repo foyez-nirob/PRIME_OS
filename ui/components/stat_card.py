@@ -1,11 +1,11 @@
-"""StatCard reusable component for displaying metrics in PRIME OS."""
+"""StatCard reusable telemetry cell component for PRIME OS."""
 
 from typing import Optional
-from ui.qt_compat import Qt, QFrame, QLabel, QVBoxLayout, QWidget, QHBoxLayout
+from ui.qt_compat import QFrame, QLabel, QVBoxLayout, QWidget, QHBoxLayout
 
 
 class StatCard(QFrame):
-    """Reusable statistical card with title, large metric value, and subtitle."""
+    """Restrained editorial telemetry cell with uppercase label, tabular mono numeral, and caption."""
 
     def __init__(
         self,
@@ -21,18 +21,18 @@ class StatCard(QFrame):
 
     def _setup_ui(self, title: str, value: str, subtitle: str, tag: str) -> None:
         layout = QVBoxLayout(self)
-        layout.setContentsMargins(16, 16, 16, 16)
-        layout.setSpacing(4)
+        layout.setContentsMargins(14, 10, 14, 10)
+        layout.setSpacing(2)
 
-        # Header row: Title and optional Tag
         top_row = QHBoxLayout()
         top_row.setContentsMargins(0, 0, 0, 0)
+        top_row.setSpacing(6)
 
         self.title_label = QLabel(title)
         self.title_label.setObjectName("card_title")
         top_row.addWidget(self.title_label)
 
-        if tag:
+        if tag and not tag.startswith("#"):
             top_row.addStretch()
             self.tag_label = QLabel(tag)
             self.tag_label.setObjectName("status_badge")
@@ -40,12 +40,10 @@ class StatCard(QFrame):
 
         layout.addLayout(top_row)
 
-        # Value
         self.value_label = QLabel(value)
         self.value_label.setObjectName("card_value")
         layout.addWidget(self.value_label)
 
-        # Subtitle
         if subtitle:
             self.subtitle_label = QLabel(subtitle)
             self.subtitle_label.setObjectName("card_subtitle")
