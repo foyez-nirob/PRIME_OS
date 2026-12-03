@@ -30,3 +30,4 @@ class TelemetryStrip(QFrame):
         card.setProperty("last", "true")
         self._cards.append(card)
         self._layout.addWidget(card, stretch=1)
+
