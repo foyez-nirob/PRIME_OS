@@ -41,6 +41,7 @@ class Header(QFrame):
 
         self.theme_btn = QPushButton()
         self.theme_btn.setObjectName("theme_toggle_btn")
+        self.theme_btn.setMinimumWidth(78)
         self.theme_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         if hasattr(self.theme_btn, "setIconSize"):
             self.theme_btn.setIconSize(QSize(14, 14))

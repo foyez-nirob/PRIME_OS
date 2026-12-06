@@ -317,6 +317,7 @@ class VirtualMemoryPage(QWidget):
         self.btn_play_pause = QPushButton("Play")
         self.btn_play_pause.setProperty("class", "btn_action_primary")
         self.btn_play_pause.setIconSize(QSize(14, 14))
+        self.btn_play_pause.setMinimumWidth(84)
         self.btn_play_pause.clicked.connect(self._toggle_playback)
         playback_row.addWidget(self.btn_play_pause)
 

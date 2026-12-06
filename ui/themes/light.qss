@@ -306,6 +306,28 @@ QLabel.empty_state {
 }
 
 /* --- Buttons --- */
+QPushButton {
+    text-align: center;
+}
+
+QPushButton:focus {
+    outline: none;
+    border: 1.5px solid #2A8C82;
+}
+
+QPushButton.btn_icon {
+    background-color: transparent;
+    color: #555956;
+    padding: 0px;
+    border-radius: 6px;
+    border: 1px solid transparent;
+}
+
+QPushButton.btn_icon:hover {
+    background-color: #EEECE6;
+    color: #181A1B;
+}
+
 QPushButton.btn_primary {
     background-color: #1B6B63;
     color: #FCFCFA;
@@ -327,7 +349,7 @@ QPushButton.btn_primary:pressed {
 QPushButton.btn_primary:disabled {
     background-color: #C8C5BA;
     border-color: #C8C5BA;
-    color: #FCFCFA;
+    color: #555956;
 }
 
 QPushButton.btn_secondary {
@@ -352,6 +374,7 @@ QPushButton.btn_secondary:pressed {
 QPushButton.btn_secondary:disabled {
     color: #848883;
     background-color: #F6F5F1;
+    border-color: #E5E3DA;
 }
 
 QPushButton.btn_ghost {
@@ -369,12 +392,20 @@ QPushButton.btn_ghost:hover {
     color: #181A1B;
 }
 
+QPushButton.btn_ghost:pressed {
+    background-color: #E4E1D8;
+}
+
+QPushButton.btn_ghost:disabled {
+    color: #A5A8A2;
+}
+
 QPushButton.btn_action {
     background-color: #EEECE6;
     color: #181A1B;
     border: 1px solid #DFDDD4;
     border-radius: 5px;
-    padding: 4px 9px;
+    padding: 4px 10px;
     font-size: 11px;
     font-weight: 600;
 }
@@ -384,12 +415,21 @@ QPushButton.btn_action:hover {
     border-color: #C8C5BA;
 }
 
+QPushButton.btn_action:pressed {
+    background-color: #D8D4C9;
+}
+
+QPushButton.btn_action:disabled {
+    color: #848883;
+    background-color: #F6F5F1;
+}
+
 QPushButton.btn_action_primary {
     background-color: #1B6B63;
     color: #FCFCFA;
     border: 1px solid #14544D;
     border-radius: 5px;
-    padding: 4px 9px;
+    padding: 4px 10px;
     font-size: 11px;
     font-weight: 600;
 }
@@ -398,19 +438,39 @@ QPushButton.btn_action_primary:hover {
     background-color: #14544D;
 }
 
+QPushButton.btn_action_primary:pressed {
+    background-color: #0F403B;
+}
+
+QPushButton.btn_action_primary:disabled {
+    background-color: #C8C5BA;
+    border-color: #C8C5BA;
+    color: #555956;
+}
+
 QPushButton.btn_danger {
     background-color: #F9EBEB;
     color: #B83B3B;
     border: 1px solid #E5BDBD;
     border-radius: 5px;
-    padding: 5px 10px;
-    font-size: 11.5px;
+    padding: 4px 10px;
+    font-size: 11px;
     font-weight: 600;
 }
 
 QPushButton.btn_danger:hover {
     background-color: #F2D8D8;
     color: #8F2424;
+}
+
+QPushButton.btn_danger:pressed {
+    background-color: #EAC5C5;
+}
+
+QPushButton.btn_danger:disabled {
+    background-color: #F6F5F1;
+    border-color: #DFDDD4;
+    color: #848883;
 }
 
 /* --- Segmented Control Buttons --- */
@@ -521,7 +581,7 @@ QTableWidget, QTreeWidget {
 }
 
 QTableWidget::item, QTreeWidget::item {
-    padding: 5px 8px;
+    padding: 4px 8px;
     border-bottom: 1px solid #EEECE6;
 }
 
@@ -550,13 +610,30 @@ QLineEdit, QSpinBox, QComboBox {
     color: #181A1B;
     border: 1px solid #C8C5BA;
     border-radius: 6px;
-    padding: 6px 10px;
+    padding: 5px 10px;
+    min-height: 18px;
     font-size: 12.5px;
+    selection-background-color: #1B6B63;
+    selection-color: #FCFCFA;
 }
 
 QLineEdit:focus, QSpinBox:focus, QComboBox:focus {
     border: 1.5px solid #2A8C82;
     background-color: #FFFFFF;
+    color: #181A1B;
+}
+
+QTableWidget QLineEdit, QTableView QLineEdit, QTreeWidget QLineEdit, QAbstractItemView QLineEdit {
+    padding: 1px 6px;
+    min-height: 18px;
+    border: 1.5px solid #2A8C82;
+    border-radius: 3px;
+    background-color: #FFFFFF;
+    color: #181A1B;
+    selection-background-color: #1B6B63;
+    selection-color: #FCFCFA;
+    font-family: "JetBrains Mono", "Menlo";
+    font-size: 12px;
 }
 
 QComboBox::drop-down {
@@ -572,7 +649,7 @@ QComboBox QAbstractItemView {
     selection-color: #14544D;
 }
 
-QTextEdit {
+QTextEdit, QPlainTextEdit {
     background-color: #FCFCFA;
     color: #181A1B;
     border: 1px solid #DFDDD4;
@@ -580,10 +657,14 @@ QTextEdit {
     padding: 8px 10px;
     font-family: "JetBrains Mono", "Menlo";
     font-size: 12px;
+    selection-background-color: #1B6B63;
+    selection-color: #FCFCFA;
 }
 
-QTextEdit:focus {
+QTextEdit:focus, QPlainTextEdit:focus {
     border: 1.5px solid #2A8C82;
+    background-color: #FFFFFF;
+    color: #181A1B;
 }
 
 QTextEdit#terminal_output {

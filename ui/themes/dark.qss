@@ -306,6 +306,28 @@ QLabel.empty_state {
 }
 
 /* --- Buttons --- */
+QPushButton {
+    text-align: center;
+}
+
+QPushButton:focus {
+    outline: none;
+    border: 1.5px solid #4CC2B4;
+}
+
+QPushButton.btn_icon {
+    background-color: transparent;
+    color: #9CA49F;
+    padding: 0px;
+    border-radius: 6px;
+    border: 1px solid transparent;
+}
+
+QPushButton.btn_icon:hover {
+    background-color: #1F2429;
+    color: #ECEFEA;
+}
+
 QPushButton.btn_primary {
     background-color: #34A89A;
     color: #0D1413;
@@ -352,6 +374,7 @@ QPushButton.btn_secondary:pressed {
 QPushButton.btn_secondary:disabled {
     color: #6A736E;
     background-color: #15181C;
+    border-color: #242A30;
 }
 
 QPushButton.btn_ghost {
@@ -369,12 +392,20 @@ QPushButton.btn_ghost:hover {
     color: #ECEFEA;
 }
 
+QPushButton.btn_ghost:pressed {
+    background-color: #272D33;
+}
+
+QPushButton.btn_ghost:disabled {
+    color: #555D59;
+}
+
 QPushButton.btn_action {
     background-color: #1F2429;
     color: #ECEFEA;
     border: 1px solid #363E46;
     border-radius: 5px;
-    padding: 4px 9px;
+    padding: 4px 10px;
     font-size: 11px;
     font-weight: 600;
 }
@@ -383,12 +414,21 @@ QPushButton.btn_action:hover {
     background-color: #272D33;
 }
 
+QPushButton.btn_action:pressed {
+    background-color: #30373F;
+}
+
+QPushButton.btn_action:disabled {
+    color: #6A736E;
+    background-color: #15181C;
+}
+
 QPushButton.btn_action_primary {
     background-color: #34A89A;
     color: #0D1413;
     border: 1px solid #2A8C82;
     border-radius: 5px;
-    padding: 4px 9px;
+    padding: 4px 10px;
     font-size: 11px;
     font-weight: 600;
 }
@@ -397,19 +437,39 @@ QPushButton.btn_action_primary:hover {
     background-color: #46BEB0;
 }
 
+QPushButton.btn_action_primary:pressed {
+    background-color: #2A8C82;
+}
+
+QPushButton.btn_action_primary:disabled {
+    background-color: #272D33;
+    border-color: #272D33;
+    color: #6A736E;
+}
+
 QPushButton.btn_danger {
     background-color: #2D1B1B;
     color: #E06464;
     border: 1px solid #592C2C;
     border-radius: 5px;
-    padding: 5px 10px;
-    font-size: 11.5px;
+    padding: 4px 10px;
+    font-size: 11px;
     font-weight: 600;
 }
 
 QPushButton.btn_danger:hover {
     background-color: #3D2222;
     color: #F28B8B;
+}
+
+QPushButton.btn_danger:pressed {
+    background-color: #4D2A2A;
+}
+
+QPushButton.btn_danger:disabled {
+    background-color: #181C20;
+    border-color: #272D33;
+    color: #6A736E;
 }
 
 /* --- Segmented Control Buttons --- */
@@ -520,7 +580,7 @@ QTableWidget, QTreeWidget {
 }
 
 QTableWidget::item, QTreeWidget::item {
-    padding: 5px 8px;
+    padding: 4px 8px;
     border-bottom: 1px solid #1F2429;
 }
 
@@ -549,13 +609,30 @@ QLineEdit, QSpinBox, QComboBox {
     color: #ECEFEA;
     border: 1px solid #363E46;
     border-radius: 6px;
-    padding: 6px 10px;
+    padding: 5px 10px;
+    min-height: 18px;
     font-size: 12.5px;
+    selection-background-color: #34A89A;
+    selection-color: #0D1110;
 }
 
 QLineEdit:focus, QSpinBox:focus, QComboBox:focus {
     border: 1.5px solid #4CC2B4;
     background-color: #181C20;
+    color: #ECEFEA;
+}
+
+QTableWidget QLineEdit, QTableView QLineEdit, QTreeWidget QLineEdit, QAbstractItemView QLineEdit {
+    padding: 1px 6px;
+    min-height: 18px;
+    border: 1.5px solid #4CC2B4;
+    border-radius: 3px;
+    background-color: #181C20;
+    color: #ECEFEA;
+    selection-background-color: #34A89A;
+    selection-color: #0D1110;
+    font-family: "JetBrains Mono", "Menlo";
+    font-size: 12px;
 }
 
 QComboBox::drop-down {
@@ -571,7 +648,7 @@ QComboBox QAbstractItemView {
     selection-color: #46BEB0;
 }
 
-QTextEdit {
+QTextEdit, QPlainTextEdit {
     background-color: #15181C;
     color: #ECEFEA;
     border: 1px solid #272D33;
@@ -579,10 +656,14 @@ QTextEdit {
     padding: 8px 10px;
     font-family: "JetBrains Mono", "Menlo";
     font-size: 12px;
+    selection-background-color: #34A89A;
+    selection-color: #0D1110;
 }
 
-QTextEdit:focus {
+QTextEdit:focus, QPlainTextEdit:focus {
     border: 1.5px solid #4CC2B4;
+    background-color: #181C20;
+    color: #ECEFEA;
 }
 
 QTextEdit#terminal_output {

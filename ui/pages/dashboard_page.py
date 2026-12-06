@@ -284,8 +284,8 @@ class DashboardPage(QWidget):
         row_layout.setSpacing(8)
 
         icon_btn = QPushButton()
-        icon_btn.setProperty("class", "btn_ghost")
-        icon_btn.setFixedSize(26, 26)
+        icon_btn.setProperty("class", "btn_icon")
+        icon_btn.setFixedSize(28, 28)
         if hasattr(icon_btn, "setIconSize"):
             icon_btn.setIconSize(QSize(15, 15))
             icon_btn.setIcon(render_icon(icon_key, color=self._theme_mgr.tokens["accent"], size=15))

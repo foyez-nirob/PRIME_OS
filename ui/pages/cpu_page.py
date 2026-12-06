@@ -302,6 +302,7 @@ class CPUPage(QWidget):
         self.btn_play = QPushButton("Play")
         self.btn_play.setProperty("class", "btn_action_primary")
         self.btn_play.setIconSize(QSize(14, 14))
+        self.btn_play.setMinimumWidth(84)
         self.btn_play.clicked.connect(self.toggle_play)
         playback_row.addWidget(self.btn_play)
 

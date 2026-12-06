@@ -414,7 +414,7 @@ class MemoryPage(QWidget):
         self.alloc_table.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.ResizeToContents)
         self.alloc_table.horizontalHeader().setSectionResizeMode(1, QHeaderView.ResizeMode.Stretch)
         self.alloc_table.verticalHeader().setVisible(False)
-        self.alloc_table.verticalHeader().setDefaultSectionSize(34)
+        self.alloc_table.verticalHeader().setDefaultSectionSize(38)
         self.alloc_table.setAlternatingRowColors(True)
         self.alloc_table.setSelectionBehavior(QTableWidget.SelectionBehavior.SelectRows)
         self.alloc_table.itemSelectionChanged.connect(self._on_alloc_table_selection)
@@ -510,7 +510,9 @@ class MemoryPage(QWidget):
 
             free_btn = QPushButton("Free")
             free_btn.setProperty("class", "btn_action")
-            free_btn.setFixedHeight(24)
+            free_btn.setMinimumHeight(26)
+            if hasattr(free_btn, "sizeHint"):
+                free_btn.setMinimumWidth(free_btn.sizeHint().width() + 6)
             alloc_id = block.allocation_id
             free_btn.clicked.connect(lambda _c=False, a_id=alloc_id: self._deallocate_by_id(a_id))
             self.alloc_table.setCellWidget(row, 5, free_btn)

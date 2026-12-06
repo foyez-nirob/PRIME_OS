@@ -244,7 +244,7 @@ class ProcessPage(QWidget):
         self.table.horizontalHeader().setSectionResizeMode(4, QHeaderView.ResizeMode.ResizeToContents)
         self.table.horizontalHeader().setSectionResizeMode(5, QHeaderView.ResizeMode.ResizeToContents)
         self.table.verticalHeader().setVisible(False)
-        self.table.verticalHeader().setDefaultSectionSize(38)
+        self.table.verticalHeader().setDefaultSectionSize(44)
         self.table.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectRows)
         self.table.setSelectionMode(QAbstractItemView.SelectionMode.SingleSelection)
         self.table.setAlternatingRowColors(True)
@@ -375,42 +375,48 @@ class ProcessPage(QWidget):
         """Create contextual action buttons based on current process state."""
         widget = QWidget()
         layout = QHBoxLayout(widget)
-        layout.setContentsMargins(4, 2, 4, 2)
+        layout.setContentsMargins(6, 4, 6, 4)
         layout.setSpacing(6)
         layout.setAlignment(Qt.AlignmentFlag.AlignCenter)
+
+        def _fit_btn(btn: QPushButton) -> None:
+            btn.setCursor(Qt.CursorShape.PointingHandCursor)
+            btn.setMinimumHeight(26)
+            if hasattr(btn, "sizeHint"):
+                btn.setMinimumWidth(btn.sizeHint().width() + 6)
 
         pid = proc.pid
 
         if proc.state == ProcessState.NEW:
             btn_ready = QPushButton("Ready")
             btn_ready.setProperty("class", "btn_action_primary")
-            btn_ready.setCursor(Qt.CursorShape.PointingHandCursor)
+            _fit_btn(btn_ready)
             btn_ready.clicked.connect(lambda: self._handle_transition(pid, ProcessState.READY))
             layout.addWidget(btn_ready)
 
         elif proc.state == ProcessState.READY:
             btn_run = QPushButton("Dispatch")
             btn_run.setProperty("class", "btn_action_primary")
-            btn_run.setCursor(Qt.CursorShape.PointingHandCursor)
+            _fit_btn(btn_run)
             btn_run.clicked.connect(lambda: self._handle_transition(pid, ProcessState.RUNNING))
             layout.addWidget(btn_run)
 
             btn_term = QPushButton("Kill")
             btn_term.setProperty("class", "btn_danger")
-            btn_term.setCursor(Qt.CursorShape.PointingHandCursor)
+            _fit_btn(btn_term)
             btn_term.clicked.connect(lambda: self._confirm_and_terminate(pid, proc.name))
             layout.addWidget(btn_term)
 
         elif proc.state == ProcessState.RUNNING:
             btn_yield = QPushButton("Yield")
             btn_yield.setProperty("class", "btn_action")
-            btn_yield.setCursor(Qt.CursorShape.PointingHandCursor)
+            _fit_btn(btn_yield)
             btn_yield.clicked.connect(lambda: self._handle_transition(pid, ProcessState.READY))
             layout.addWidget(btn_yield)
 
             btn_term = QPushButton("Kill")
             btn_term.setProperty("class", "btn_danger")
-            btn_term.setCursor(Qt.CursorShape.PointingHandCursor)
+            _fit_btn(btn_term)
             btn_term.clicked.connect(lambda: self._confirm_and_terminate(pid, proc.name))
             layout.addWidget(btn_term)
 
@@ -419,6 +425,8 @@ class ProcessPage(QWidget):
             lbl.setProperty("class", "muted_text")
             layout.addWidget(lbl)
 
+        if hasattr(widget, "sizeHint"):
+            widget.setMinimumWidth(widget.sizeHint().width() + 4)
         return widget
 
     def _handle_transition(self, pid: int, target: ProcessState) -> None:

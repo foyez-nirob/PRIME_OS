@@ -135,3 +135,19 @@ cython_debug/
 ._*
 .Spotlight-V100
 .Trashes
+
+# AI agent & planning artifacts
+AGENTS.md
+agents.md
+implementation_plan.md
+.agents/
+skills-lock.json
+
+# Local scratch, packaging & runtime artifacts
+verify_scrolling.py
+resources/icons/prime_os.iconset/
+*.zip
+*.dmg
+*.sqlite
+*.sqlite3
+data/*.db
